@@ -994,6 +994,29 @@ function GED_IMPLY_POOL(){
   out.push({p:C('비가 오면','비가 온다'),q:C('땅이 젖으면','땅이 젖는다'),np:C('비가 오지 않으면','비가 오지 않는다'),nq:C('땅이 젖지 않으면','땅이 젖지 않는다')});
   return out;
 }
+/* '명제 고르기' 문장 모음 (v:2) — 2026-2회 16번 <보기> 의 네 갈래(계산식 · 도형 / 크다·작다 · 느낌)만 늘린다.
+   수의 성질(짝수·배수·약수·소수)은 기출 15·16번(집합·진리집합·역)에 나온 말만 쓴다. 문자 x 가 든 식이나 질문·명령문은 기출에 없어 넣지 않는다.
+   calc·num·shape·fact = 명제 [문장, 참?1:0] · size·feel = 명제가 아닌 문장. 배열을 고치면 같은 문제 번호라도 다른 문제가 되므로, 고칠 때는 버전(v)을 올리고 옛 배열을 남길 것. */
+const GED_PROP_POOL={
+  calc:[['2+3=5',1],['1+1=3',0],['4+5=9',1],['6+8=14',1],['7-3=4',1],['9-4=5',1],['3\\times4=12',1],['5\\times5=25',1],['10\\div2=5',1],
+    ['3+3=7',0],['8+7=16',0],['12-5=6',0],['20-8=11',0],['6\\times3=20',0],['2\\times7=15',0],['9\\div3=2',0],['5>3',1],['8<10',1],['2>7',0]].map(([t,ok])=>[tex(t),ok]),
+  num:[['4는 짝수이다.',1],['10은 홀수이다.',0],['12는 5의 배수이다.',0],['7은 소수이다.',1],['9는 홀수이다.',1],['15는 짝수이다.',0],['25는 짝수이다.',0],['8은 홀수이다.',0],
+    ['20은 4의 배수이다.',1],['18은 6의 배수이다.',1],['21은 7의 배수이다.',1],['100은 10의 배수이다.',1],['14는 3의 배수이다.',0],
+    ['3은 12의 약수이다.',1],['5는 16의 약수이다.',0],['2는 소수이다.',1],['11은 소수이다.',1],['9는 소수이다.',0]],
+  shape:[[`삼각형의 세 내각의 크기의 합은 ${tex('360^\\circ')}이다.`,0],['정사각형의 네 변의 길이는 모두 같다.',1],
+    [`삼각형의 세 내각의 크기의 합은 ${tex('180^\\circ')}이다.`,1],[`사각형의 네 내각의 크기의 합은 ${tex('360^\\circ')}이다.`,1],[`사각형의 네 내각의 크기의 합은 ${tex('180^\\circ')}이다.`,0],
+    [`정삼각형의 한 내각의 크기는 ${tex('60^\\circ')}이다.`,1],[`정사각형의 한 내각의 크기는 ${tex('60^\\circ')}이다.`,0],[`직각의 크기는 ${tex('90^\\circ')}이다.`,1],[`직각의 크기는 ${tex('100^\\circ')}이다.`,0],
+    ['정삼각형의 세 변의 길이는 모두 같다.',1],['마름모의 네 변의 길이는 모두 같다.',1],['직사각형의 네 각의 크기는 모두 같다.',1],
+    ['정삼각형은 이등변삼각형이다.',1],['이등변삼각형은 정삼각형이다.',0],['정사각형은 직사각형이다.',1],['직사각형은 정사각형이다.',0],['정사각형은 마름모이다.',1],
+    ['마름모는 평행사변형이다.',1],['평행사변형은 사다리꼴이다.',1],['사각형의 꼭짓점은 4개이다.',1],['삼각형의 변은 4개이다.',0]],
+  fact:[['서울은 대한민국의 수도이다.',1],['한 시간은 60분이다.',1]],
+  size:['10은 큰 수이다.','3은 작은 수이다.','30은 큰 수이다.','50은 큰 수이다.','100은 큰 수이다.','1000은 큰 수이다.','1은 작은 수이다.','2는 작은 수이다.','5는 작은 수이다.','7은 작은 수이다.','0.1은 작은 수이다.',
+    '넓이가 10인 사각형은 작다.','한 변의 길이가 5인 정사각형은 크다.'],
+  feel:['잔치국수는 맛있다.','수학은 재미있다.','오늘은 날씨가 좋다.','그 사람은 키가 크다.','이 꽃은 예쁘다.','여름은 덥다.',
+    '김치찌개는 맛있다.','된장찌개는 맛있다.','비빔밥은 맛있다.','떡볶이는 맛있다.','수박은 맛있다.','커피는 향기가 좋다.',
+    '장미꽃은 예쁘다.','벚꽃은 아름답다.','한라산은 아름답다.','가을 하늘은 아름답다.','강아지는 귀엽다.','고양이는 귀엽다.','이 옷은 멋있다.',
+    '수학은 어렵다.','영어는 어렵다.','이 문제는 쉽다.','이 책은 재미있다.','이 영화는 재미있다.','축구는 재미있다.','등산은 재미있다.','독서는 즐겁다.','이 가방은 무겁다.','우리 동네는 살기 좋다.']
+};
 /* 필요·충분조건 판별용 짝 (a:0 충분 · 1 필요 · 2 필요충분) */
 function GED_NECSUFF_POOL(){
   const out=[];
@@ -1930,6 +1953,8 @@ function GED_NECSUFF_POOL(){
       {k:'num',label:'원소 종류',sel:['글자 (a, b, c)','숫자 (1, 2, 3)']},
       {k:'seed',label:'문제 번호 (바꾸면 다른 원소·다른 문제)',min:1,max:999}],
     def:{kind:'n(A∪B) 개수',nA:3,nB:3,k:1,num:'숫자 (1, 2, 3)',seed:7},
+    /* seed 가 없는 예전 카드에서 문제 번호로만 만드는 종류를 고르면 모든 카드가 같은 문제가 되므로 그때 번호를 정해 준다 */
+    fix(p,k){return k==='kind'&&p.seed==null&&(p.kind==='A=B 상수 a'||p.kind==='집합 고르기')?{...p,seed:rnd(1,999)}:p;},
     /* 기출 15번은 1~9 에서 흩어진 3~5개짜리 두 집합(예: {1,3,5,7,9}, {3,4,5,6}) — seed 가 있으면 원소를 그렇게 흩어 뽑는다(seed 없는 예전 저장본은 {a,b,c} 앞에서부터 그대로) */
     rand(){const nA=rnd(3,5),nB=rnd(3,4);
       /* 차집합이 빈 집합이 되지 않도록 겹치는 개수를 n(A) 보다 작게 잡는다 */
@@ -1947,7 +1972,7 @@ function GED_NECSUFF_POOL(){
         const asIs=rg0()<0.7,one=asIs?shuffleWith(rg0,POS)[0]:shuffleWith(rg0,NEG)[0];
         const rest=asIs?shuffleWith(rg0,NEG).slice(0,3):shuffleWith(rg0,POS).slice(0,3);
         const chs=shuffleWith(rg0,[one,...rest]),ans=chs.indexOf(one);
-        return{q:asIs?'다음 중 집합인 것은?':'다음 중 집합이 <b>아닌</b> 것은?',choices:chs,raw:true,layout:'one',ans,answerRaw:one,
+        return{qk:'집합 고르기'+chs.slice().sort().join('|'),q:asIs?'다음 중 집합인 것은?':'다음 중 집합이 <b>아닌</b> 것은?',choices:chs,raw:true,layout:'one',ans,answerRaw:one,
           sol:[`집합은 <b>기준이 분명해서</b> 누가 봐도 같은 결과가 나오는 모임입니다. '작다·크다·유명하다·예쁘다' 같은 말은 사람마다 달라 집합이 아닙니다.`,`따라서 ${asIs?'집합인 것':'집합이 아닌 것'}은 '${one}' 입니다.`]};
       }
       /* ── 두 집합이 같을 때 상수 a (2023-1 · 2025-2회 15번) ── */
@@ -2020,24 +2045,35 @@ function GED_NECSUFF_POOL(){
     }
   },
   { id:'u16', tag:'16번', area:'D', title:'명제', src:'2023~2026 매회 16번',
-    fields:[{k:'kind',label:'문제 종류',sel:['명제 고르기','역','대우','부정 (아닌 것)','진리집합','조건과 상수 a','필요·충분조건']},{k:'seed',label:'문제 번호 (바꾸면 다른 문제)',min:1,max:999}],
-    def:{kind:'명제 고르기',seed:7},
-    rand(){return{kind:pick(['명제 고르기','명제 고르기','역','역','대우','대우','진리집합','진리집합','조건과 상수 a','조건과 상수 a','필요·충분조건']),seed:rnd(1,999)};},   // 기출 15·16번 : 부정은 기출에 없어 뽑지 않고(직접 고르면 가능), 필요·충분조건은 상수 a 꼴을 주로
+    fields:[{k:'kind',label:'문제 종류',sel:['명제 고르기','역','대우','부정 (아닌 것)','진리집합','조건과 상수 a','필요·충분조건']},{k:'seed',label:'문제 번호 (바꾸면 다른 문제)',min:1,max:9999}],
+    /* v:2 = 늘린 문장 모음(GED_PROP_POOL). v 가 없는 예전 저장본은 옛 문장 모음으로 읽어 같은 문제가 그대로 나온다. 조건을 직접 바꾸는 순간 v:2 가 된다 */
+    def:{kind:'명제 고르기',seed:7,v:2},
+    fix(p,k){return k==='kind'||k==='seed'?{...p,v:2}:p;},
+    rand(){return{kind:pick(['명제 고르기','명제 고르기','역','역','대우','대우','진리집합','진리집합','조건과 상수 a','조건과 상수 a','필요·충분조건']),seed:rnd(1,9999),v:2};},   // 기출 15·16번 : 부정은 기출에 없어 뽑지 않고(직접 고르면 가능), 필요·충분조건은 상수 a 꼴을 주로
     build(p){
       const rng=mulberry(p.seed*7919+11);const T=['ㄱ','ㄴ','ㄷ','ㄹ'];
       if(p.kind==='명제 고르기'){
         const P=[tex('2+3=5'),'삼각형의 세 내각의 크기의 합은 '+tex('360^\\circ')+'이다.','4는 짝수이다.','10은 홀수이다.','서울은 대한민국의 수도이다.',tex('1+1=3'),'정사각형의 네 변의 길이는 모두 같다.','12는 5의 배수이다.',tex('7')+'은 소수이다.','한 시간은 60분이다.'];
         const N=['10은 큰 수이다.','잔치국수는 맛있다.','수학은 재미있다.','오늘은 날씨가 좋다.','그 사람은 키가 크다.','이 꽃은 예쁘다.','3은 작은 수이다.','여름은 덥다.'];
-        const ps=shuffleWith(rng,P).slice(0,2),ns=shuffleWith(rng,N).slice(0,2);
-        const items=shuffleWith(rng,[{s:ps[0],ok:true},{s:ps[1],ok:true},{s:ns[0],ok:false},{s:ns[1],ok:false}]);
+        let four;
+        if(p.v>=2){   // 기출처럼 [계산식·수] 1 + [도형·상식] 1 + [크다·작다] 1 + [느낌] 1
+          const B=GED_PROP_POOL,one=arr=>arr[Math.floor(rng()*arr.length)];
+          const yes=([s,t])=>({s,ok:true,why:t?'참인 문장 → 명제':'거짓인 문장 → 거짓이어도 명제'});
+          four=[yes(one([...B.calc,...B.num])),yes(one([...B.shape,...B.fact])),
+            {s:one(B.size),ok:false,why:`'크다·작다'의 기준이 없음 → 명제 아님`},{s:one(B.feel),ok:false,why:'사람마다 다름 → 명제 아님'}];
+        }else{
+          const ps=shuffleWith(rng,P).slice(0,2),ns=shuffleWith(rng,N).slice(0,2);
+          four=[{s:ps[0],ok:true},{s:ps[1],ok:true},{s:ns[0],ok:false},{s:ns[1],ok:false}];
+        }
+        const items=shuffleWith(rng,four);
         const okIdx=items.map((it,i)=>it.ok?i:-1).filter(i=>i>=0);const correct=okIdx.map(i=>T[i]).join(', ');
         const pairs=[];for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)pairs.push(`${T[i]}, ${T[j]}`);
         const others=shuffleWith(rng,pairs.filter(x=>x!==correct)).slice(0,3);const chs=shuffleWith(rng,[correct,...others]).sort();
         const ans=chs.indexOf(correct);
         const q=`명제인 것을 &lt;보기&gt;에서 고른 것은?`;
         const figure=`<div class="fig" style="text-align:left"><div class="boxk"><div style="text-align:center;font-size:.85em;margin-bottom:4px">&lt;보 기&gt;</div>${items.map((it,i)=>`<div>${T[i]}. ${it.s}</div>`).join('')}</div></div>`;
-        const sol=[`참·거짓을 정할 수 있는 문장만 고릅니다.`,...items.map((it,i)=>`${T[i]} : ${it.ok?'참인지 거짓인지 정할 수 있음 → 명제':'사람마다 다름 → 명제 아님'}`),`따라서 ${correct}`];
-        return{q,figure,choices:chs,raw:true,layout:'one',ans,sol,answerRaw:correct};
+        const sol=[`참·거짓을 정할 수 있는 문장만 고릅니다.`,...items.map((it,i)=>`${T[i]} : ${it.why?it.why:it.ok?'참인지 거짓인지 정할 수 있음 → 명제':'사람마다 다름 → 명제 아님'}`),`따라서 ${correct}`];
+        return{q,qk:q+items.map(it=>it.s).sort().join('|'),figure,choices:chs,raw:true,layout:'one',ans,sol,answerRaw:correct};
       }
       if(p.kind==='대우'||p.kind==='역'||p.kind==='부정 (아닌 것)'){
         const mode=p.kind==='역'?'역':(p.kind==='대우'?'대우':'부정');
@@ -2049,7 +2085,7 @@ function GED_NECSUFF_POOL(){
         const opts=[{s:mk(e.q,e.p),ok:mode==='역'},{s:mk(e.np,e.nq),ok:mode==='부정'},
           {s:mk(e.nq,e.np),ok:mode==='대우'},{s:mk(e.p,e.nq),ok:false}];
         const sh=shuffleWith(rng,opts),ans=sh.findIndex(o=>o.ok);
-        const q=`명제 '${mk(e.p,e.q)}'의 ${mode==='부정'?'부정':mode}은?`;
+        const q=`명제 '${mk(e.p,e.q)}'의 ${mode==='대우'?'대우는':mode+'은'}?`;
         const sol=mode==='역'
           ?[`역 = <b>앞뒤만 바꿉니다.</b> 부정하지 않습니다.`,`앞의 '${e.p.e}'와 뒤의 '${e.q.e}'의 자리를 맞바꿉니다.`,`따라서 '${target}'`]
           :mode==='대우'
