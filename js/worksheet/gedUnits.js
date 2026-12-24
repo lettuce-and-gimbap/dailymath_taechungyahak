@@ -1008,6 +1008,14 @@ function GED_NECSUFF_POOL(){
      R    서로 다른 두 점에서 만날 때 정수(자연수) k 의 최댓값 = c0+r−1   ·  Rm  같은 조건의 최솟값 = c0−r+1   (c0−r<k<c0+r — 늘 가능)
      N    만나지 않을 때 자연수 k 의 최솟값 = c0+r+1 (c0−r≤1 이고 c0+r≥0 일 때만 하나로 정해진다)
      조건이 안 맞는 갈래는 같은 계열의 늘 가능한 갈래로 바꿔 읽는다(P→Tmax · N→Rm). 옛 값('큰 값'·'작은 값'·'양수 k'·'음수 k')은 P 로 읽는다. */
+  /* 원점을 지나는 원의 중심 : 반지름이 정수인 것만 — (±3,±4)·(±4,±3) 또는 축 위의 점. 다른 숫자는 부호와 큰 쪽을 지켜 가까운 꼴로 맞춘다 */
+  const originCenter=(x,y)=>{
+    const a=Math.round(x)||0,b=Math.round(y)||0;
+    if(!a&&!b)return[3,4];
+    if(!a||!b)return[a,b];
+    const big=Math.abs(a)>Math.abs(b);
+    return[(a<0?-1:1)*(big?4:3),(b<0?-1:1)*(big?3:4)];
+  };
   const TAN_ASK=['접할 때 · 자연수 k','접할 때 · 최댓값','접할 때 · 최솟값','두 점에서 만날 때 · 최댓값','두 점에서 만날 때 · 최솟값','만나지 않을 때 · 최솟값'];
   const TAN_KEY={'P':TAN_ASK[0],'Tmax':TAN_ASK[1],'Tmin':TAN_ASK[2],'R':TAN_ASK[3],'Rm':TAN_ASK[4],'N':TAN_ASK[5]};
   const tanAskNorm=ask=>(!ask||ask==='큰 값'||ask==='작은 값'||ask==='접할 때 · 양수 k'||ask==='접할 때 · 음수 k')?TAN_ASK[0]:ask;
@@ -1781,11 +1789,12 @@ function GED_NECSUFF_POOL(){
       return{q,figure,choices:ch.list,ans:ch.ans,sol,answerTex:nf(p.d)};
     }
   },
-  { id:'u13', tag:'13번', area:'C', title:'원의 방정식', src:'2023~2026 매회 13번', coord:true, gridMix:true, keepEdits:['ask','dir','a','b','r'],   /* keepEdits : 이 조건을 바꿔도 글을 고친 카드의 고친 부분은 지킨다(고치지 않은 부분만 새 문제로 바뀐다) */   /* gridMix : [전체 다시 섞기]가 그림 모양(격자 있음/없음)도 절반씩 섞는다 */
-    /* 문제 종류는 4가지만 (2026-10-30) : 반지름 주어짐 · x축에 접함 · y축에 접함 · 원과 직선의 접점.
+  { id:'u13', tag:'13번', area:'C', title:'원의 방정식', src:'2021~2026 기출 13번', coord:true, gridMix:true, keepEdits:['ask','dir','a','b','r'],   /* keepEdits : 이 조건을 바꿔도 글을 고친 카드의 고친 부분은 지킨다(고치지 않은 부분만 새 문제로 바뀐다) */   /* gridMix : [전체 다시 섞기]가 그림 모양(격자 있음/없음)도 절반씩 섞는다 */
+    /* 문제 종류는 6가지 : 반지름 주어짐 · x축에 접함 · y축에 접함 · 원점을 지나는 원 · x축·y축에 동시에 접함 · 원과 직선의 접점.
        접하는 원은 반지름 r 로 중심을 정한다(x축 접함 → 중심 y = ±r, y축 접함 → 중심 x = ±r, 부호는 입력한 중심 값의 부호를 따른다).
-       그래서 반지름을 고치면 그림 속 원의 크기가 실제로 바뀐다. 옛 저장본의 '원점을 지남'·'지름의 양 끝점'은 '반지름 주어짐'으로 읽는다. */
-    fields:[{k:'kind',label:'문제 종류',sel:['반지름 주어짐','x축에 접함','y축에 접함','원과 직선의 접점']},
+       그래서 반지름을 고치면 그림 속 원의 크기가 실제로 바뀐다. 옛 저장본의 '원점을 지남'·'지름의 양 끝점'은 '반지름 주어짐'으로 읽는다.
+       새 종류 '원점을 지나는 원'(2026-12-25)은 옛 이름 '원점을 지남'과 일부러 다르게 지었다 — 같은 이름을 쓰면 저장해 둔 옛 카드의 문제가 바뀐다. */
+    fields:[{k:'kind',label:'문제 종류',sel:['반지름 주어짐','x축에 접함','y축에 접함','원점을 지나는 원','x축·y축에 동시에 접함','원과 직선의 접점']},
       {k:'a',label:'중심 x',min:-4,max:4},{k:'b',label:'중심 y',min:-4,max:4},{k:'r',label:'반지름 r',min:1,max:4},{k:'dir',label:'[접점] 직선 종류',sel:['x=a','y=a']},
       {k:'ask',label:'[접점] 구할 것',sel:TAN_ASK},
       {k:'grid',label:'그림 모양',sel:['시험지 모양(격자 없음)','격자 있음']}],
@@ -1807,6 +1816,8 @@ function GED_NECSUFF_POOL(){
       const r=Math.max(1,Math.round(p.r)||1);
       if(p.kind==='x축에 접함')return `x축에 접하는 원은 중심에서 x축까지의 거리가 곧 반지름이라, 중심 y는 반지름에 맞춰 ${r} 또는 −${r}로 자동 정해집니다. 중심 y 칸은 위(+)·아래(−) 부호만 쓰이고, 중심 x와 반지름 r 은 마음대로 바꿀 수 있습니다. 중심을 자유롭게 옮기려면 '반지름 주어짐'을 고르세요.`;
       if(p.kind==='y축에 접함')return `y축에 접하는 원은 중심에서 y축까지의 거리가 곧 반지름이라, 중심 x는 반지름에 맞춰 ${r} 또는 −${r}로 자동 정해집니다. 중심 x 칸은 오른쪽(+)·왼쪽(−) 부호만 쓰이고, 중심 y와 반지름 r 은 마음대로 바꿀 수 있습니다. 중심을 자유롭게 옮기려면 '반지름 주어짐'을 고르세요.`;
+      if(p.kind==='x축·y축에 동시에 접함')return `두 축에 모두 접하는 원은 중심에서 두 축까지의 거리가 모두 반지름이라, 중심 x·y의 크기는 반지름 ${r}에 맞춰 자동 정해집니다. 중심 x·y 칸은 부호(오른쪽·왼쪽, 위·아래)만 쓰입니다.`;
+      if(p.kind==='원점을 지나는 원'){const[a,b]=originCenter(p.a,p.b);return `반지름이 정수가 되는 중심만 씁니다 : (±3, ±4) · (±4, ±3) 또는 축 위의 점. 다른 숫자를 쓰면 부호를 지켜 가까운 꼴로 바꿉니다(지금 중심 (${a}, ${b})). 중심 x나 y 한쪽을 0으로 두면 축 위의 점이 됩니다. 반지름은 중심으로 정해지므로 반지름 칸은 쓰이지 않습니다.`;}
       if(p.kind==='원과 직선의 접점'){
         const a=Math.round(p.a)||0,b=Math.round(p.b)||0,c0=p.dir==='x=a'?a:b,eff=tanEff(c0,r,p.ask);
         const want=TAN_KEY[eff],cur=tanAskNorm(p.ask);
@@ -1815,10 +1826,16 @@ function GED_NECSUFF_POOL(){
       }
       return '';
     },
-    rand(){const kind=pick(['반지름 주어짐','반지름 주어짐','x축에 접함','y축에 접함','원과 직선의 접점']);
-      const r=rnd(1,3);let a=nz(-3,3),b=nz(-3,3);
+    rand(){const kind=pick(['반지름 주어짐','반지름 주어짐','x축에 접함','y축에 접함','원점을 지나는 원','x축·y축에 동시에 접함','원과 직선의 접점']);
+      let r=rnd(1,3);let a=nz(-3,3),b=nz(-3,3);
       if(kind==='x축에 접함')b=b<0?-r:r;
       if(kind==='y축에 접함')a=a<0?-r:r;
+      if(kind==='x축·y축에 동시에 접함'){r=rnd(1,4);a=a<0?-r:r;b=b<0?-r:r;}
+      if(kind==='원점을 지나는 원'){
+        if(Math.random()<1/3){const n=nz(-4,4);[a,b]=pick([[n,0],[0,n]]);}   // 3번에 1번은 중심이 축 위
+        else{const s=pick([[3,4],[4,3]]);a=s[0]*pick([1,-1]);b=s[1]*pick([1,-1]);}
+        r=Math.round(Math.sqrt(a*a+b*b));
+      }
       const grid=pick(['시험지 모양(격자 없음)','격자 있음']);
       if(kind==='원과 직선의 접점'){
         /* 기출은 중심이 원점이라 6할은 원점(양수 a · 두 점에서 만날 때 · 만나지 않을 때), 나머지는 중심을 옮긴 같은 갈래.
@@ -1870,29 +1887,36 @@ function GED_NECSUFF_POOL(){
         return{q,figure,choices:ch.list,ans:ch.ans,sol,answerTex:nf(kv)};
       }
       /* 반지름 r 이 원의 크기를 정한다. 접하는 원은 중심을 r 에 맞춰 옮긴다 (부호는 입력한 중심의 부호) */
-      const r=Math.max(1,Math.round(p.r)||1);
+      let r=Math.max(1,Math.round(p.r)||1);
       let a=p.a,b=p.b,why;
+      const org=p.kind==='원점을 지나는 원',both=p.kind==='x축·y축에 동시에 접함';
+      if(org){[a,b]=originCenter(p.a,p.b);r=Math.round(Math.sqrt(a*a+b*b));}   // 반지름은 늘 정수
       const R2=r*r,R=r,Rtx=String(r);
       if(p.kind==='x축에 접함'){b=(p.b<0?-1:1)*r;why=`x축(가로선)에 딱 붙어 있으므로, 중심에서 x축까지의 세로 거리가 곧 반지름입니다. 중심의 y가 ${par(b)}이니 길이는 ${nf(r)}입니다.`;}
       else if(p.kind==='y축에 접함'){a=(p.a<0?-1:1)*r;why=`y축(세로선)에 딱 붙어 있으므로, 중심에서 y축까지의 가로 거리가 곧 반지름입니다. 중심의 x가 ${par(a)}이니 길이는 ${nf(r)}입니다.`;}
+      else if(both){a=(p.a<0?-1:1)*r;b=(p.b<0?-1:1)*r;why=`x축과 y축에 모두 딱 붙어 있으므로, 중심에서 x축까지의 거리와 y축까지의 거리가 모두 반지름입니다. 길이는 ${nf(r)}입니다.`;}
+      else if(org)why=`원점을 지나므로 ${tex('x=0,\\ y=0')}을 넣어도 식이 맞아야 합니다. ${tex(`r^2=${par(-a)}^2+${par(-b)}^2=${nf(a*a)}+${nf(b*b)}=${nf(R2)}`)}`;
       else why=`반지름을 문제에서 바로 주었습니다. 길이는 ${nf(r)}입니다.`;
-      const eqOf=(a,b,k)=>`(${xm(a)})^2+(${ym(b)})^2=${nf(k)}`;
+      const eqOf=(a,b,k)=>org?`${a?`(${xm(a)})`:'x'}^2+${b?`(${ym(b)})`:'y'}^2=${nf(k)}`:`(${xm(a)})^2+(${ym(b)})^2=${nf(k)}`;
       const eq=a===0&&b===0?`x^2+y^2=${nf(R2)}`:eqOf(a,b,R2);
       const cands=[eqOf(-a,-b,R2),eqOf(b,a,R2),eqOf(a,b,(r+1)**2),eqOf(a,b,r),eqOf(-a,b,R2)];
       const ch=pickChoices(eq,cands,k=>eqOf(a,b,R2+k));
-      const cond={'반지름 주어짐':`반지름의 길이가 ${tex(nf(r))}인`,'x축에 접함':'x축에 접하는','y축에 접함':'y축에 접하는'}[p.kind]||`반지름의 길이가 ${tex(nf(r))}인`;
+      const cond={'원점을 지나는 원':'원점을 지나는','x축·y축에 동시에 접함':'x축과 y축에 동시에 접하는','반지름 주어짐':`반지름의 길이가 ${tex(nf(r))}인`,'x축에 접함':'x축에 접하는','y축에 접함':'y축에 접하는'}[p.kind]||`반지름의 길이가 ${tex(nf(r))}인`;
       const q=`중심의 좌표가 ${tex(pr(a,b))}이고 ${cond} 원의 방정식은?`;
       const lim=Math.ceil(Math.max(Math.abs(a)+R,Math.abs(b)+R))+1;
       /* 기출 그림에는 '중심' 같은 글자 없이 점과 안내 점선만 그려진다 */
       const items=[{t:'circle',cx:a,cy:b,r:R},{t:'pt',x:a,y:b,guide:true,r:7}];
       if(p.kind==='x축에 접함')items.push({t:'seg',x1:a,y1:b,x2:a,y2:0,color:GREEN,width:4,dash:'9 6'},{t:'pt',x:a,y:0,color:GREEN,r:6});
       else if(p.kind==='y축에 접함')items.push({t:'seg',x1:a,y1:b,x2:0,y2:b,color:GREEN,width:4,dash:'9 6'},{t:'pt',x:0,y:b,color:GREEN,r:6});
+      else if(both)items.push({t:'seg',x1:a,y1:b,x2:a,y2:0,color:GREEN,width:4,dash:'9 6'},{t:'seg',x1:a,y1:b,x2:0,y2:b,color:GREEN,width:4,dash:'9 6'},{t:'pt',x:a,y:0,color:GREEN,r:6},{t:'pt',x:0,y:b,color:GREEN,r:6});
+      else if(org)items.push({t:'seg',x1:a,y1:b,x2:0,y2:0,color:GREEN,width:4,dash:'9 6'},{t:'pt',x:0,y:0,color:GREEN,r:6});
       else items.push({t:'seg',x1:a,y1:b,x2:a+R,y2:b,color:GREEN,width:4,dash:'9 6'},{t:'text',x:a+R/2,y:b<0?b-0.8:b+0.35,s:'r='+nf(R),size:19,color:GREEN,anchor:'middle'});
       const ex2=exam&&examFigSVG({graph:{type:'circle',h:a,k:b,r:R,show:'center'},q:{q:'중심의 좌표가 ('}});
       const figure=ex2?fig(ex2):fig(planeSVG({xmin:-lim,xmax:lim,ymin:-lim,ymax:lim,s:Math.min(34,Math.floor(340/lim)),maxW:420},items));
       const sol=[`원의 기본 모양은 ${tex('(x-a)^2+(y-b)^2=r^2')}입니다. 중심 ${tex(pr(a,b))}를 자리에 넣습니다. (괄호 안 부호는 반대!)`,
         why,
-        `오른쪽에는 반지름을 <b>두 번 곱한 값</b>을 씁니다. ${tex(`${Rtx}\\times${Rtx}=${nf(R2)}`)}`,
+        org?`이 값이 바로 오른쪽에 쓸 수입니다 : <b>${nf(R2)}</b> (이미 제곱한 값이라 다시 제곱하지 않습니다)`
+          :`오른쪽에는 반지름을 <b>두 번 곱한 값</b>을 씁니다. ${tex(`${Rtx}\\times${Rtx}=${nf(R2)}`)}`,
         `따라서 ${tex(eq)}`];
       return{q,figure,choices:ch.list,ans:ch.ans,sol,answerTex:eq,layout:'two'};
     }
