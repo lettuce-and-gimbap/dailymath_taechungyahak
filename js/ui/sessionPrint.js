@@ -159,7 +159,7 @@ function SessionPrintModal({log,studentName,studentId,onClose}){
       const inner=isDisplay?token.slice(2,-2).trim():token.slice(1,-1);
       try{
         const rendered=window.katex
-          ?window.katex.renderToString(inner,{throwOnError:false,displayMode:isDisplay,strict:false,output:'mathml'})
+          ?window.katex.renderToString(inner,{throwOnError:false,displayMode:isDisplay,strict:false})
           :isDisplay?`<div style="font-style:italic;text-align:center;margin:.4em 0">${esc(inner)}</div>`:`<em>${esc(inner)}</em>`;
         result.push(isDisplay?`<div style="text-align:center;margin:.4em 0">${rendered}</div>`:rendered);
       }catch(e){
@@ -174,77 +174,28 @@ function SessionPrintModal({log,studentName,studentId,onClose}){
   const doPrint=(mode='teacher')=>{
     const isStudent=mode==='student';
     const cols=printCols||1;
-    const pw=window.open('','_blank','width=900,height=1200');
-    if(!pw){alert('팝업이 차단되어 있습니다. 팝업을 허용한 후 다시 시도해주세요.');return;}
     const isLarge=mode==='teacher-large'||mode==='student';
     const showSol=!isStudent;
     const docTitle=isStudent?'검정고시 연습 문제지':mode==='teacher-large'?'검정고시 연습 문제·해설지 (큰글씨)':'검정고시 연습 문제·해설지';
-    const pageGroups=[];
-    for(let i=0;i<qs.length;i+=3)pageGroups.push({startIdx:i,items:qs.slice(i,i+3)});
-    const total=pageGroups.length;
-    const sz=isLarge
-      ?{qb:'19px',ch:'17px',qn:'17px',ans:'15px',sol:'14px',meta:'12px',topic:'11px',title:'18px',footer:'12px',cont:'11px'}
-      :{qb:'13px',ch:'12px',qn:'13px',ans:'12px',sol:'11.5px',meta:'11px',topic:'10px',title:'17px',footer:'11px',cont:'10px'};
-    let pages='';
-    for(let pi=0;pi<total;pi++){
-      const{startIdx,items:pqs}=pageGroups[pi];
-      const isLast=pi===total-1;
-      const hdr=pi===0
-        ?`<div class="title-block"><div class="title">${docTitle}</div><div class="meta">${esc((studentName?studentName+' · ':'')+esc(log.type||'연습')+' · '+fmtDate(log.date)+' '+(log.time||''))}</div></div>`
-        :`<div class="cont-hdr">${esc(studentName||'연습')} · ${fmtDate(log.date)} (${pi+1}/${total} 페이지)</div>`;
-      const qsHtml=pqs.map((q,j)=>{
-        const i=startIdx+j;
-        const e=edits[i]||{};
-        const hasFull=q.qFull&&Array.isArray(q.choices);
-        const correct=hasFull?q.choices[q.answerIdx]:(q.cAns||'');
-        const choHtml=hasFull
-          ?isStudent
-            ?`<div class="choices">${q.choices.map((c,jj)=>`<div class="ch">${esc(ORD[jj]+' '+c)}</div>`).join('')}</div>`
-            :`<div class="choices">${q.choices.map((c,jj)=>`<div class="${jj===q.answerIdx?'ch ok':'ch'}">${esc(ORD[jj]+' '+c)}${jj===q.answerIdx?' ✓':''}</div>`).join('')}</div>`
-          :'';
-        const solText=e.solText||'';
-        const solHtml=(showSol&&solText)?`<div class="sol"><span class="sol-hd">📖 풀이 과정</span><div style="line-height:1.8">${renderMathHtml(solText).replace(/\n/g,'<br>')}</div></div>`:'';
-        const commentHtml=(showSol&&e.comment)?`<div class="teacher-comment"><span class="tc-hd">👨‍🏫 선생님 코멘트</span><div style="line-height:1.8">${renderMathHtml(e.comment).replace(/\n/g,'<br>')}</div></div>`:'';
-        const qrHtml=isStudent?'':` <span class="qr ${q.isOk?'ok':'fail'}">${q.isOk?'O':'X'}</span>`;
-        const uHtml=(showSol&&!q.isOk&&q.uAns)?` <span class="u-ans">(내 답: ${esc(q.uAns)})</span>`:'';
-        const ansHtml=isStudent?'':`<div class="ans">정답: ${esc(hasFull?ORD[q.answerIdx]+' ':'')}${esc(correct)}${uHtml}</div>`;
-        const topicHtml=(showSol&&q.topic)?`<div class="topic">[${esc(q.topic)}]${q.examSource?' · 📌 '+esc(q.examSource):''}</div>`:'';
-        const graphSvg=q.graph?graphToSvgString(q):'';
-        const graphHtml=graphSvg?`<div style="text-align:center;margin:4px 0 6px">${graphSvg}</div>`:'';
-        return`<div class="question"><div class="q-head"><span class="qn">${i+1}.</span><span class="qb">${esc(hasFull?q.qFull:q.qTxt)}</span>${qrHtml}</div>${topicHtml}${graphHtml}${choHtml}${ansHtml}${solHtml}${commentHtml}</div>`;
-      }).join('');
-      pages+=`<div class="${isLast?'page':'page pb'}">${hdr}${qsHtml}${isLast?'<div class="footer">— 태청야학 수학 학습 도우미 —</div>':''}</div>`;
-    }
-    pw.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>${docTitle}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css"><style>
-      *{box-sizing:border-box;margin:0;padding:0;}
-      .katex svg{display:inline!important;vertical-align:middle}.katex{line-height:1.2}.katex-display{display:block;text-align:center;margin:.5em 0}
-      body{font-family:'Apple SD Gothic Neo','Malgun Gothic','맑은 고딕',sans-serif;color:#1e293b;background:white;}
-      .page{padding:12mm 15mm;${cols===2?'columns:2;column-gap:24px;':''}}
-      .pb{break-after:page;page-break-after:always;}
-      .title-block{text-align:center;border-bottom:2px solid #1e293b;padding-bottom:10px;margin-bottom:18px;}
-      .title{font-size:${sz.title};font-weight:900;}
-      .meta{font-size:${sz.meta};color:#475569;margin-top:3px;font-weight:700;}
-      .cont-hdr{text-align:right;font-size:${sz.cont};color:#94a3b8;border-bottom:1px solid #e2e8f0;padding-bottom:4px;margin-bottom:14px;}
-      .question{break-inside:avoid;page-break-inside:avoid;margin-bottom:${isLarge?'26px':'20px'};padding-bottom:${isLarge?'18px':'14px'};border-bottom:1px solid #e2e8f0;}
-      .q-head{display:flex;gap:8px;align-items:flex-start;margin-bottom:4px;}
-      .qn{font-weight:900;color:#4f46e5;flex-shrink:0;min-width:22px;font-size:${sz.qn};}
-      .qb{font-weight:700;line-height:1.7;flex:1;font-size:${sz.qb};}
-      .qr{font-weight:900;font-size:${sz.ch};flex-shrink:0;}
-      .qr.ok{color:#16a34a;}.qr.fail{color:#ef4444;}
-      .topic{margin-left:26px;font-size:${sz.topic};color:#64748b;font-weight:700;margin-bottom:3px;}
-      .choices{margin-left:26px;display:grid;grid-template-columns:1fr 1fr;gap:${isLarge?'6px 16px':'2px 14px'};margin:${isLarge?'8px 0':'5px 0'};}
-      .ch{font-size:${sz.ch};color:#374151;line-height:${isLarge?'1.7':'1.5'};}
-      .ch.ok{font-weight:900;color:#15803d;}
-      .ans{margin-left:26px;margin-top:5px;font-size:${sz.ans};font-weight:900;color:#15803d;}
-      .u-ans{color:#ef4444;font-weight:700;margin-left:8px;}
-      .sol{margin-left:26px;margin-top:8px;font-size:${sz.sol};background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:8px 14px;}
-      .sol-hd{font-weight:900;color:#b45309;display:block;margin-bottom:4px;}
-      .teacher-comment{margin-left:26px;margin-top:8px;font-size:${sz.sol};background:#f0fdf4;border:1px solid #86efac;border-radius:6px;padding:8px 14px;}
-      .tc-hd{font-weight:900;color:#166534;display:block;margin-bottom:4px;}
-      .footer{text-align:center;font-size:${sz.footer};color:#94a3b8;margin-top:20px;}
-      @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}.pb{break-after:page;page-break-after:always;}.question{break-inside:avoid;page-break-inside:avoid;}}
-    </style></head><body>${pages}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
-    pw.document.close();
+    const items=qs.map((q,i)=>{
+      const e=edits[i]||{};
+      const hasFull=q.qFull&&Array.isArray(q.choices);
+      const correct=hasFull?q.choices[q.answerIdx]:(q.cAns||'');
+      const long=hasFull&&q.choices.some(c=>String(c).replace(/\s/g,'').length>13);
+      const choHtml=hasFull?`<div class="choices${long?' one':''}">${q.choices.map((c,jj)=>`<div class="choice${!isStudent&&jj===q.answerIdx?' ok':''}">${ORD[jj]} ${paperText(c)}${!isStudent&&jj===q.answerIdx?' ✓':''}</div>`).join('')}</div>`:'';
+      const solText=e.solText||'';
+      /* 풀이 글에 $ 가 없으면(생성기 풀이) 수식 덩어리를 찾아 바꾼다. 선생님이 $ 로 쓴 글은 그대로 읽는다 */
+      const solOf=t=>/\$[^$]+\$|\*\*/.test(t)?renderMathHtml(t).replace(/\n/g,'<br>'):String(t).split('\n').map(x=>`<div>${paperText(x)}</div>`).join('');
+      const solHtml=(showSol&&solText)?`<div class="exp"><b>📖 풀이 과정</b>${solOf(solText)}</div>`:'';
+      const commentHtml=(showSol&&e.comment)?`<div class="exp cm"><b>👨‍🏫 선생님 코멘트</b><div>${renderMathHtml(e.comment).replace(/\n/g,'<br>')}</div></div>`:'';
+      const qrHtml=isStudent?'':` <b style="color:${q.isOk?'#16a34a':'#ef4444'}">${q.isOk?'O':'X'}</b>`;
+      const uHtml=(showSol&&!q.isOk&&q.uAns)?` <span style="color:#ef4444">(내 답: ${paperText(q.uAns)})</span>`:'';
+      const ansHtml=isStudent?'':`<div class="ans" style="color:#15803d">정답: ${hasFull?ORD[q.answerIdx]+' ':''}${paperText(correct)}${uHtml}</div>`;
+      const topicHtml=(showSol&&q.topic)?`<div style="font-size:.72em;color:#64748b;font-weight:700">[${esc(q.topic)}]${q.examSource?' · 📌 '+esc(q.examSource):''}</div>`:'';
+      const graphSvg=paperFig(q,q.graph,()=>graphToSvgString(q));
+      return{html:`<div class="q"><div class="qt"><span class="qnum">${i+1}.</span>${paperText(q.qTex||(hasFull?q.qFull:q.qTxt))}${qrHtml}</div>${topicHtml}${graphSvg?`<div class="fig">${graphSvg}</div>`:''}${choHtml}${ansHtml}${solHtml}${commentHtml}</div>`};
+    });
+    openExamPaper({title:docTitle,cols,fs:isLarge?19:14,items,meta:(studentName?studentName+' · ':'')+(log.type||'연습')+' · '+fmtDate(log.date)+' '+(log.time||'')});
   };
 
   const toggleCorrection=async(i)=>{

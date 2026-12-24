@@ -385,7 +385,46 @@ var GS=(function(){
     const sel=window.getSelection();if(!sel||!sel.rangeCount||editHost(sel.anchorNode)!==host)return false;
     document.execCommand('styleWithCSS',false,true);document.execCommand(cmd,false,val);return true;
   }
-  function sizeStep(host,dir){
+  /* 배율 v(1 = 이 칸의 보통 크기)로 바로 맞추기 — 도구막대 [글자 크기] 칸 */
+  function setSize(host,v){return sizeStep(host,0,v);}
+  /* 문단 정렬 : 커서(선택)가 걸친 문단의 text-align 을 직접 바꾼다.
+     execCommand('justifyCenter') 는 <p> 안에 <div> 를 넣는데, 저장한 글을 다시 열면 브라우저가 <p> 를 먼저 닫아 문단이 깨진다. */
+  function setAlign(root,a){
+    const sel=window.getSelection();if(!sel||!sel.rangeCount)return false;
+    const h=editHost(sel.anchorNode);if(!h||!root||!root.contains(h))return false;
+    const block=e=>!getComputedStyle(e).display.startsWith('inline');
+    const up=n=>{let e=n.nodeType===1?n:n.parentElement;while(e&&e!==h&&(!block(e)||e.closest('.tx')))e=e.parentElement;return e;};
+    const r=sel.getRangeAt(0),set=new Set([up(r.startContainer),up(r.endContainer)]);
+    if(!sel.isCollapsed){const w=document.createTreeWalker(h,NodeFilter.SHOW_TEXT);let t;while((t=w.nextNode()))if(t.data.trim()&&r.intersectsNode(t))set.add(up(t));}
+    if(set.has(h)){set.delete(h);document.execCommand('styleWithCSS',false,true);document.execCommand({left:'justifyLeft',center:'justifyCenter',right:'justifyRight'}[a]);}   // 문단으로 싸이지 않은 글
+    set.forEach(e=>{if(e)e.style.textAlign=a;});
+    fireInput(h);return true;
+  }
+  function setFont(root,f){return fmt(root,'fontName',f);}
+  /* ── 되돌리기 · 다시 하기 ──
+     서식 도구 중에는 화면 요소를 직접 바꾸는 것(수식·글자 크기)이 있어 브라우저 되돌리기가 꼬인다. 편집 칸마다 저장용 HTML 을 쌓아 둔다. */
+  const HIST=new WeakMap();
+  const caretOf=host=>{const s=window.getSelection();if(!s||!s.rangeCount||!host.contains(s.focusNode))return null;
+    const r=document.createRange();r.selectNodeContents(host);r.setEnd(s.focusNode,s.focusOffset);return r.toString().length;};
+  function caretTo(host,n){
+    const w=document.createTreeWalker(host,NodeFilter.SHOW_TEXT);let t,left=n,last=null;
+    while((t=w.nextNode())){if(t.parentElement.closest('.tx')){left-=t.length;continue;}last=t;if(left<=t.length){break;}left-=t.length;}
+    if(!last)return;const r=document.createRange();r.setStart(last,Math.max(0,Math.min(left,last.length)));r.collapse(true);
+    const s=window.getSelection();s.removeAllRanges();s.addRange(r);}
+  function histFocus(host){const h=HIST.get(host),now=cleanHtml(host);if(!h||h.cur!==now)HIST.set(host,{u:[],r:[],cur:now,at:0,pos:0});}
+  function histInput(host,html){
+    const h=HIST.get(host);if(!h||h.busy||h.cur===html)return;
+    const t=Date.now();if(t-h.at>600||!h.u.length){h.u.push([h.cur,h.pos]);if(h.u.length>80)h.u.shift();}
+    h.at=t;h.r=[];h.cur=html;h.pos=caretOf(host);
+  }
+  function undo(host,redo){
+    const h=host&&HIST.get(host);if(!h)return false;
+    const from=redo?h.r:h.u,to=redo?h.u:h.r;if(!from.length)return false;
+    to.push([h.cur,caretOf(host)]);const[html,pos]=from.pop();
+    host.innerHTML=html;h.cur=html;h.at=0;h.pos=pos;renderTex(host);caretTo(host,pos==null?1e9:pos);
+    h.busy=true;fireInput(host);h.busy=false;return true;
+  }
+  function sizeStep(host,dir,exact){
     const sel=window.getSelection();if(!sel||!sel.rangeCount||editHost(sel.anchorNode)!==host)return false;
     if(sel.isCollapsed&&sel.modify){sel.modify('move','backward','word');sel.modify('extend','forward','word');}   // 커서만 있으면 그 낱말
     if(sel.isCollapsed)return false;
@@ -395,8 +434,8 @@ var GS=(function(){
     const cur=(parseFloat(getComputedStyle(an).fontSize)||basePx)/basePx;
     let i=0,best=1e9;SIZE_STEPS.forEach((v,k)=>{const d=Math.abs(v-cur);if(d<best){best=d;i=k;}});
     const j=Math.max(0,Math.min(SIZE_STEPS.length-1,i+dir));
-    if(j===i&&Math.abs(SIZE_STEPS[i]-cur)<0.02)return true;      // 더 키우거나 줄일 수 없는 끝
-    const target=SIZE_STEPS[j]*basePx;
+    if(!exact&&j===i&&Math.abs(SIZE_STEPS[i]-cur)<0.02)return true;      // 더 키우거나 줄일 수 없는 끝
+    const target=(exact||SIZE_STEPS[j])*basePx;
     document.execCommand('styleWithCSS',false,false);
     document.execCommand('fontSize',false,'7');
     const spans=[...host.querySelectorAll('font[size="7"]')].map(f=>{
@@ -419,6 +458,7 @@ var GS=(function(){
   function editKey(e){
     const mod=e.ctrlKey||e.metaKey;if(!mod)return;
     const host=e.currentTarget,c=e.code;
+    if(!e.altKey&&(c==='KeyZ'||c==='KeyY')){e.preventDefault();undo(host,c==='KeyY'||e.shiftKey);return;}
     if(!e.altKey&&!e.shiftKey&&(c==='BracketRight'||c==='BracketLeft')){e.preventDefault();sizeStep(host,c==='BracketRight'?1:-1);return;}
     if(e.altKey&&!e.shiftKey){
       const dg={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Digit5:4,Digit6:5}[c];
@@ -429,7 +469,7 @@ var GS=(function(){
     if(e.shiftKey&&!e.altKey&&c==='KeyX'){e.preventDefault();execIn(host,'strikeThrough');}
   }
   /* 저장할 HTML : 수식은 LaTeX(data-tex)만 두고 그려진 KaTeX 조각은 뺀다 (불러올 때 다시 그린다 → 용량이 크게 줄어든다) */
-  function cleanHtml(host){const c=host.cloneNode(true);c.querySelectorAll('.tx[data-tex]').forEach(t=>{t.textContent='';});return c.innerHTML;}
+  function cleanHtml(host){const c=host.cloneNode(true);gedPageClean(c);c.querySelectorAll('.tx[data-tex]').forEach(t=>{t.textContent='';});return c.innerHTML;}
 
   /* 붙여넣기는 글자만 (다른 사이트의 글꼴·색이 따라오지 않게) */
   function plainPaste(e){e.preventDefault();const t=e.clipboardData.getData('text/plain');if(t)document.execCommand('insertText',false,t);}
@@ -559,10 +599,23 @@ var GS=(function(){
     return h;
   }
 
+  /* 종이에 찍힐 때의 크기 규칙 — 인쇄(@media print)와 화면의 A4 보기(.gsheet.a4)가 똑같이 써야 쪽 나눈 자리가 맞는다.
+     글자는 화면 24px → 종이 21px(약 16pt). [전체 글자]를 바꾸면 종이에서도 같은 비율로 바뀐다. */
+  const layoutCSS=g=>`
+  ${g}{font-size:calc(var(--fs)*.875)!important}
+  ${g} .pgbreak,${g} .ctrl,${g} .noprint{display:none!important}
+  ${g} h1{font-size:1.5em!important}
+  ${g} .fig svg{max-width:440px!important}
+  ${g} .card{padding-left:12px!important;padding-right:12px!important}
+  ${g}.cols2 .qgrid{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;column-gap:6px!important}   /* 좌우 배치 : 칸 사이 간격 좁게 */
+  ${g}.cols2 .qgrid .card{padding-left:9px!important;padding-right:9px!important}
+  ${g}.cols2 .qgrid .fig svg{max-width:300px!important}
+  ${g}.cols2 .qgrid .fig.kpfig svg{max-width:300px!important}   /* 2단 · 한 쪽에 4문항이 꽉 차는 크기 */`;
+
   /* 학습지 시트 CSS (.gsheet 스코프) — 미리보기와 인쇄창이 같이 쓴다 */
   const SHEET_CSS=`
-.gsheet{--fs:24px;--ink:#111;--navy:#123a6b;--red:#c0272d;--band:#eef3fa;
-  font-family:'Jua','Gaegu','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:var(--fs);line-height:1.7;color:var(--ink);
+.gsheet{--fs:24px;--lh:1.7;--ink:#111;--navy:#123a6b;--red:#c0272d;--band:#eef3fa;
+  font-family:var(--ff,'Jua','Gaegu','Apple SD Gothic Neo','Malgun Gothic',sans-serif);font-size:var(--fs);line-height:var(--lh,1.7);color:var(--ink);
   background:#fff;padding:36px 34px 50px;box-shadow:0 6px 26px rgba(0,0,0,.18);max-width:1040px;margin:0 auto;box-sizing:border-box;word-break:keep-all}
 .gsheet *{box-sizing:border-box}
 .gsheet h1{font-size:1.55em;margin:0 0 6px;color:var(--navy);line-height:1.35;font-weight:400}
@@ -572,8 +625,12 @@ var GS=(function(){
 .gsheet h3{font-size:.92em;margin:20px 0 8px;color:var(--navy);font-weight:400}
 .gsheet .namebox{display:flex;gap:24px;border:3px solid var(--ink);border-radius:14px;padding:10px 20px;margin-bottom:22px;font-size:.85em}
 .gsheet .namebox span{flex:1}
-.gsheet .card{position:relative;border:3px solid var(--ink);border-radius:16px;padding:16px 20px 18px;margin:16px 0;background:#fff;page-break-inside:avoid;break-inside:avoid}
-.gsheet .card.concept{border-color:var(--navy);background:var(--band);font-size:calc(var(--cs,1)*1em)}   /* [개념 글자] --cs 배율 */
+.gsheet .card{position:relative;border:3px solid var(--ink);border-radius:16px;padding:16px 20px 18px;margin:16px 0;background:#fff;font-size:calc(var(--fit,1)*1em);page-break-inside:avoid;break-inside:avoid}
+.gsheet .card.concept{border-color:var(--navy);background:var(--band);font-size:calc(var(--cs,1)*var(--fit,1)*1em)}   /* [개념 글자] --cs 배율 · --fit 은 쪽 맞춤이 넣는 배율(gedPager.js) */
+.gsheet .card.concept[data-gffit]{padding:9px 18px 10px;margin-top:10px;margin-bottom:10px;line-height:calc(var(--lh,1.7)*.92)}   /* 1쪽에 맞춰 줄일 때는 글자보다 빈 자리를 먼저 줄인다 */
+.gsheet .card.intro[data-gfmini]{padding:7px 18px;margin:8px 0;font-size:.82em}   /* 안내를 한 줄로 접은 모양 (gedPager.js) */
+.gsheet .card.intro[data-gfmini] .cap,.gsheet .card.intro[data-gfmini] li+li{display:none}
+.gsheet .card.intro[data-gfmini] ul{margin:0;padding:0;list-style:none}.gsheet .card.intro[data-gfmini] li{margin:0}
 .gsheet .card.ex{border-color:var(--navy);background:#fbfcff}
 .gsheet .cap{display:inline-block;background:var(--navy);color:#fff;padding:2px 16px;border-radius:999px;font-size:.68em;margin-bottom:8px}
 .gsheet .card.concept ul{margin:6px 0 0;padding-left:1.2em}
@@ -613,6 +670,9 @@ var GS=(function(){
 .gsheet.noans .ansOnly{display:none!important}
 .gsheet.open .choices,.gsheet.open .ansIdx{display:none!important}
 .gsheet .tx{white-space:nowrap}
+/* 루트(√) 기호도 svg 다 — 그림용 규칙(height:auto · margin · max-width)이 닿으면 루트가 사라지므로 KaTeX 원래 값으로 되돌린다 */
+.gsheet .katex{line-height:1.2!important}   /* 앱 화면(1.25)과 인쇄창(1.2)의 줄 높이를 맞춰야 쪽 나눈 자리가 같다 */
+.gsheet .katex svg{display:block!important;max-width:none!important;height:inherit!important;width:100%!important;margin:0!important}
 /* [숫자·수식 크기] : --ms 배율. 수식(KaTeX)과 글 속 맨 숫자(.nm)가 같이 커진다 */
 .gsheet .katex{font-size:calc(var(--ms,1)*1.05em)!important}
 .gsheet .nm{font-size:calc(var(--ms,1)*1em);line-height:1}
@@ -620,7 +680,7 @@ var GS=(function(){
 .gsheet .qgrid>.card,.gsheet .card .gen{min-width:0;max-width:100%}
 .gsheet .choices .cs svg,.gsheet .fig-svg{max-width:100%!important;height:auto}
 .gsheet .qtext,.gsheet .choices{overflow-wrap:anywhere}
-.gsheet.cols2 .qgrid .card{font-size:.8em;padding:12px 14px 14px}
+.gsheet.cols2 .qgrid .card{font-size:calc(var(--fit,1)*.8em);padding:12px 14px 14px}
 /* 2단은 칸이 좁아서 수식이 칸을 넘기 쉽다 — 숫자·수식 배율은 2단 안에서 1.15배까지만 키운다(식이 잘리지 않게) */
 .gsheet.cols2 .qgrid .katex{font-size:calc(min(var(--ms,1),1.15)*1.05em)!important}
 .gsheet.cols2 .qgrid .nm{font-size:calc(min(var(--ms,1),1.15)*1em)}
@@ -646,31 +706,44 @@ var GS=(function(){
 .gsheet .kpcap{font-size:.7em;text-align:center;margin-top:2px;line-height:1.4}
 .gsheet .kpw{margin:8px 0 2px;font-size:calc(var(--qs,1)*.92em)}
 .gsheet.cols2 .qgrid .fig.kpfig svg{max-width:330px!important}   /* 네임펜으로 동그라미 칠 그림이라 다른 유형보다 크게 */
+${layoutCSS('.gsheet.a4')}
+/* 화면에서 A4 쪽 모양 : 흰 종이 297mm + 회색 틈 16px 이 되풀이된다. 숫자는 gedPager.js 의 PH·GAP·MT 와 같아야 한다 */
+.gsheet.a4{width:793.7px!important;max-width:none!important;margin:0 auto!important;padding:45.35px 26.45px!important;box-shadow:none!important;
+  background:repeating-linear-gradient(180deg,#fff 0,#fff 1122.52px,#9aa5b5 1122.52px,#9aa5b5 1138.52px)}
 @media print{
-  /* 쪽 나눔은 표시 다음 제목에 건다. 표시 자체에 break-after 를 걸면, 1쪽이 꽉 찼을 때 표시가 2쪽으로 밀려 빈 쪽이 생긴다 */
-  .gsheet .pgbreak{display:none}
-  .gsheet.cols2 .qgrid .fig.kpfig svg{max-width:300px!important}   /* 2단 · 한 쪽에 4문항이 꽉 차는 크기 */
-  .gsheet .pgbreak+h3{break-before:page;page-break-before:always;margin-top:0}
-  .gsheet{box-shadow:none!important;margin:0!important;max-width:none!important;width:100%!important;padding:0!important;font-size:clamp(15px,var(--fs),21px)!important}
-  .gsheet .ctrl,.gsheet .noprint{display:none!important}
-  .gsheet h1{font-size:1.5em!important}
-  .gsheet h2{page-break-after:avoid;break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .gsheet .card,.gsheet .sol,.gsheet .ans,.gsheet .cap,.gsheet .qno,
+${layoutCSS('.gsheet')}
+  .gsheet,.gsheet.a4{box-shadow:none!important;margin:0!important;max-width:none!important;width:100%!important;padding:0!important;min-height:0!important;background:#fff!important}
+  .gsheet [data-gfpb]{break-before:page;page-break-before:always;margin-top:0!important}
+  .gsheet .qgrid[data-gfgrid]>[data-gfin]{break-before:auto;page-break-before:auto}
+  .gsheet .pgbreak+h3{break-before:page;page-break-before:always;margin-top:0}   /* 쪽 맞춤을 거치지 않은 경우의 대비 */
+  .gsheet h2,.gsheet h3{page-break-after:avoid;break-after:avoid}
+  .gsheet h2,.gsheet .card,.gsheet .sol,.gsheet .ans,.gsheet .cap,.gsheet .qno,
   .gsheet mark,.gsheet [style*="color"],.gsheet font,.gsheet .cex,.gsheet .ctip,.gsheet .cwarn,.gsheet .kw,.gsheet .cexa{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .gsheet .card{page-break-inside:avoid!important;break-inside:avoid!important}
-  .gsheet .fig svg{max-width:440px!important}
-  .gsheet.cols2 .qgrid{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;column-gap:6px!important}   /* 좌우 배치 : 칸 사이 간격 좁게 */
-  .gsheet.cols2 .qgrid .card{padding-left:9px!important;padding-right:9px!important}
-  .gsheet .card{padding-left:12px!important;padding-right:12px!important}
-  .gsheet.cols2 .qgrid .fig svg{max-width:300px!important}
+  .gsheet .card[data-gfsplit]{page-break-inside:auto!important;break-inside:auto!important}
+  .gsheet .card[data-gfsplit] li,.gsheet .card[data-gfsplit] .cfig,.gsheet .card[data-gfsplit] p{page-break-inside:avoid;break-inside:avoid}
   .gsheet [contenteditable]{outline:none!important}
   .gsheet .card.overridden{box-shadow:none!important}
 }`;
 
+  /* 글꼴 목록 [이름, CSS font-family, 구글 글꼴 주소 조각]. 첫 줄이 기본 글꼴 */
+  const FONTS=[['주아 (기본)','Jua','Jua'],['개구 (손글씨)','Gaegu','Gaegu:wght@400;700'],['고딕','Noto Sans KR','Noto+Sans+KR:wght@400;700'],
+    ['나눔고딕','Nanum Gothic','Nanum+Gothic:wght@400;700'],['명조 (시험지)','Nanum Myeongjo','Nanum+Myeongjo:wght@400;700'],['고운돋움','Gowun Dodum','Gowun+Dodum']];
+  const fontStack=f=>`'${f}','Jua','Malgun Gothic','Apple SD Gothic Neo',sans-serif`;
+  const fontsIn=txt=>FONTS.filter((f,i)=>i<2||String(txt).indexOf(f[1])>=0);
+  const fontHref=list=>'https://fonts.googleapis.com/css2?'+list.map(f=>'family='+f[2]).join('&')+'&display=swap';
+  /* 편집 화면에서 쓸 글꼴을 불러온다 (앱을 켤 때가 아니라 학습지 탭을 열 때 한 번) */
+  function loadFonts(){if(document.getElementById('gs-fonts'))return;const l=document.createElement('link');l.id='gs-fonts';l.rel='stylesheet';l.href=fontHref(FONTS.slice(2));document.head.appendChild(l);}
+  /* 학습지 설정 → .gsheet 의 CSS 변수 */
+  function sheetVars(cfg){
+    const f=FONTS.find(x=>x[1]===cfg.font);
+    return`--fs:${+cfg.fs||24}px;--qs:${+cfg.qs||1};--ms:${+cfg.ms||1};--cs:${+cfg.cs||1};--lh:${+cfg.lh||1.7}`+(f&&f[1]!=='Jua'?`;--ff:${fontStack(f[1])}`:'');
+  }
+
   /* 독립 문서(새 탭 / 인쇄창) 전체 HTML */
   function docHTML(cfg,groups,opts){
     opts=opts||{};
-    const cls=['gsheet',cfg.showAns?'':'noans',cfg.cols2?'cols2':'',cfg.format==='open'?'open':''].filter(Boolean).join(' ');
+    const cls=['gsheet','a4',cfg.showAns?'':'noans',cfg.cols2?'cols2':'',cfg.format==='open'?'open':''].filter(Boolean).join(' ');
     const title=esc(cfg.title||'고졸 검정고시 수학 · 만능 학습지');
     const bar=`<div id="gsbar" class="noprint">
       <b>${title}</b>
@@ -680,43 +753,59 @@ var GS=(function(){
       <span class="g">숫자·수식 <input type="range" id="msRange" min="80" max="200" step="5" value="${Math.round((cfg.ms||1)*100)}"><span id="msVal">${Math.round((cfg.ms||1)*100)}%</span></span>
       <button id="btnAns" class="${cfg.showAns?'on':''}">${cfg.showAns?'정답 숨기기':'정답 보이기'}</button>
       <button id="btnCols" class="${cfg.cols2?'on':''}">실전문제 2단</button>
+      <button id="btnFit" class="${cfg.fit!==false?'on':''}">1쪽 맞춤</button>
+      <span class="g">총 <span id="pgN">-</span>쪽</span>
       <button id="btnPrint">🖨️ 인쇄 / PDF 저장</button>
-      <span class="hint">인쇄창에서 "PDF로 저장"을 고르면 PDF 파일로 남길 수 있습니다.</span>
+      <span class="hint">아래 흰 종이 한 장이 인쇄 한 쪽입니다. 인쇄창에서 "PDF로 저장"을 고르면 PDF 파일이 됩니다.</span>
     </div>`;
     const script=`
-      var sh=document.querySelector('.gsheet');
-      function rt(){if(!window.katex){setTimeout(rt,150);return;}document.querySelectorAll('.tx[data-tex]').forEach(function(el){try{katex.render(el.dataset.tex,el,{throwOnError:false});}catch(e){el.textContent=el.dataset.tex;}});${opts.autoPrint?'setTimeout(function(){window.print();},500);':''}}
-      rt();
-      document.getElementById('fsRange').oninput=function(e){sh.style.setProperty('--fs',e.target.value+'px');document.getElementById('fsVal').textContent=e.target.value+'px';};
-      document.getElementById('qsRange').oninput=function(e){sh.style.setProperty('--qs',e.target.value/100);document.getElementById('qsVal').textContent=e.target.value+'%';};
-      document.getElementById('csRange').oninput=function(e){sh.style.setProperty('--cs',e.target.value/100);document.getElementById('csVal').textContent=e.target.value+'%';};
-      document.getElementById('msRange').oninput=function(e){sh.style.setProperty('--ms',e.target.value/100);document.getElementById('msVal').textContent=e.target.value+'%';};
-      document.getElementById('btnAns').onclick=function(){var on=sh.classList.toggle('noans');this.classList.toggle('on',!on);this.textContent=on?'정답 보이기':'정답 숨기기';};
-      document.getElementById('btnCols').onclick=function(){var on=sh.classList.toggle('cols2');this.classList.toggle('on',on);};
-      document.getElementById('btnPrint').onclick=function(){window.print();};`;
+      var sh=document.querySelector('.gsheet'),fitOn=${cfg.fit!==false},tm=0;
+      var clean=${gedPageClean.toString()};
+      var pageFit=${gedPageFit.toString()};
+      function fit(){try{var r=pageFit(sh,{fit:fitOn,split:true},clean);document.getElementById('pgN').textContent=r.pages;window.gsPages=r;}catch(e){clean(sh);sh.style.minHeight='';if(window.console)console.error(e);}}
+      function later(){clearTimeout(tm);tm=setTimeout(fit,120);}
+      function wait(ms){return new Promise(function(ok){setTimeout(ok,ms);});}
+      /* 수식 → 글꼴 → 쪽 나누기 → 인쇄 순서를 지킨다. 글꼴이 오기 전에 인쇄하면 수식 기호가 비거나 다른 글꼴로 찍힌다 */
+      function katexOf(){try{return window.katex||(window.opener&&window.opener.katex);}catch(e){return window.katex;}}
+      async function ready(){
+        for(var i=0;i<70&&!katexOf();i++)await wait(150);
+        var K=katexOf();
+        document.querySelectorAll('.tx[data-tex]').forEach(function(el){if(!K){el.textContent=el.dataset.tex;return;}try{K.render(el.dataset.tex,el,{throwOnError:false});}catch(e){el.textContent=el.dataset.tex;}});
+        if(document.fonts){for(var k=0;k<3;k++){sh.getBoundingClientRect();await Promise.race([document.fonts.ready,wait(8000)]);await wait(30);}}
+        fit();
+      }
+      window.gsReady=ready();
+      ${opts.autoPrint?'window.gsReady.then(function(){return wait(200);}).then(function(){window.print();});':''}
+      function range(id,out,v,unit,k){document.getElementById(id).oninput=function(e){sh.style.setProperty(v,k?e.target.value/k:e.target.value+'px');document.getElementById(out).textContent=e.target.value+unit;later();};}
+      range('fsRange','fsVal','--fs','px',0);range('qsRange','qsVal','--qs','%',100);range('csRange','csVal','--cs','%',100);range('msRange','msVal','--ms','%',100);
+      document.getElementById('btnAns').onclick=function(){var on=sh.classList.toggle('noans');this.classList.toggle('on',!on);this.textContent=on?'정답 보이기':'정답 숨기기';fit();};
+      document.getElementById('btnCols').onclick=function(){clean(sh);var on=sh.classList.toggle('cols2');this.classList.toggle('on',on);fit();};
+      document.getElementById('btnFit').onclick=function(){fitOn=!fitOn;this.classList.toggle('on',fitOn);fit();};
+      document.getElementById('btnPrint').onclick=function(){window.gsReady.then(function(){window.print();});};`;
+    const body=bodyHTML(cfg,groups);
     return`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<link href="${fontHref(fontsIn((cfg.font||'')+body))}" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"><${'/'}script>
 <style>
-html,body{margin:0;padding:0;background:#dfe4ea}
+html,body{margin:0;padding:0;background:#9aa5b5}
 #gsbar{position:sticky;top:0;z-index:50;background:#123a6b;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:15px;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif}
 #gsbar b{font-size:17px;margin-right:6px}
 #gsbar button{font-family:inherit;font-size:15px;padding:7px 14px;border:0;border-radius:10px;background:#ffd45e;color:#123a6b;cursor:pointer;font-weight:700}
 #gsbar button.on{background:#8ef0b0}
 #gsbar .g{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);padding:5px 12px;border-radius:10px}
 #gsbar .hint{font-size:13px;opacity:.85}
-.wrap{padding:22px 12px 80px}
+.wrap{padding:16px 0 60px;overflow-x:auto}
 ${SHEET_CSS}
-@media print{@page{size:A4;margin:12mm 7mm}html,body{background:#fff!important}#gsbar{display:none!important}.wrap{padding:0}}
-</style></head><body>${bar}<div class="wrap"><div class="${cls}" style="--fs:${cfg.fs||24}px;--qs:${cfg.qs||1};--ms:${cfg.ms||1};--cs:${cfg.cs||1}">${bodyHTML(cfg,groups)}</div></div>
+@media print{@page{size:A4;margin:12mm 7mm}html,body{background:#fff!important}#gsbar{display:none!important}.wrap{padding:0;overflow:visible}}
+</style></head><body>${bar}<div class="wrap"><div class="${cls}" style="${sheetVars(cfg)}">${body}</div></div>
 <script>${script}<${'/'}script></body></html>`;
   }
 
   return{nf,par,xm,ym,tail,esc,tex,pr,rnd,pick,nz,CIRC,isInt,sqrtTex,sqrtTxt,shuffle,shuffleWith,mulberry,term,poly,
     numChoices,stepChoices,pickChoices,coordChoices,choicesHTML,
-    planeSVG,keyPointSVG,PGBREAK,synthSVG,numlineSVG,divSVG,mapSVG,vennSVG,renderTex,mathDialog,fmt,openMath,mathClick,mdShortcut,plainPaste,editKey,sizeStep,cleanHtml,EDIT_COLORS,EDIT_HL,markKw,conceptHTML,conceptMode,probHTML,bodyHTML,docHTML,SHEET_CSS,
+    planeSVG,keyPointSVG,PGBREAK,synthSVG,numlineSVG,divSVG,mapSVG,vennSVG,renderTex,mathDialog,fmt,openMath,mathClick,mdShortcut,plainPaste,editKey,sizeStep,cleanHtml,FONTS,fontStack,loadFonts,sheetVars,setSize,setAlign,setFont,histFocus,histInput,undo,EDIT_COLORS,EDIT_HL,markKw,conceptHTML,conceptMode,probHTML,bodyHTML,docHTML,SHEET_CSS,
     NAVY,RED,GREEN,GREY};
 })();
