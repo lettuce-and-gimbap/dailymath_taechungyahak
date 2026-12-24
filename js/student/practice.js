@@ -107,9 +107,9 @@ function FocusedSetPractice({topic,userData,onUpdate,onBack}){
     let candidate=null;
     for(let i=0;i<24;i++){
       candidate=topic==='집합'?genPracticeSetQuestion():genPracticePropositionQuestion();
-      if(!seenQuestionsRef.current.has(candidate.q)&&candidate.topic!==lastTopicRef.current)break;
+      if(!seenQuestionsRef.current.has(candidate.qk||candidate.q)&&candidate.topic!==lastTopicRef.current)break;
     }
-    if(candidate){seenQuestionsRef.current.add(candidate.q);lastTopicRef.current=candidate.topic;}
+    if(candidate){seenQuestionsRef.current.add(candidate.qk||candidate.q);lastTopicRef.current=candidate.topic;}
     return candidate;
   };
   const[q,setQ]=useState(makeQuestion);
