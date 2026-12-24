@@ -36,6 +36,7 @@ for(const id of ['u15','u16']){const u=unit(id),kinds=u.fields[0].sel;
     console.log(`${id} ${kind} : ${N}회 오류 0 · 서로 다른 문제 ${seen.size}${checked?' · 정답 따로 계산해 일치':''}`);
   }}
 /* 문장 모음에 같은 문장이 두 번 들어가지 않는지 · 예전 저장본(v 없음)은 그대로인지 */
+for(let i=0;i<N;i++)assert(!['부정 (아닌 것)','필요·충분조건'].includes(unit('u16').rand().kind),'기출에 없는 종류가 무작위로 나옴');
 const crypto=require('crypto'),u16=unit('u16'),h=crypto.createHash('sha1');
 for(let s=1;s<=999;s++){const q=u16.build({kind:'명제 고르기',seed:s});h.update(q.q+q.figure+q.choices+q.ans+q.sol.join(''));}
 assert.equal(h.digest('hex'),'2e726adbfabd1edad37d6e78eea7c792aca71206','v 없는 예전 명제 고르기 카드의 문제가 바뀌었다');
