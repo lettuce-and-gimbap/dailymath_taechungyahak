@@ -52,6 +52,8 @@ FILES = [
     "js/teacher/wrongNotePanel.js",
     "js/teacher/difficultyBookmarks.js",
     "js/teacher/notice.js",
+    "js/teacher/learningData.js",
+    "js/teacher/classOverview.js",
     "js/teacher/analysisTab.js",
     "js/teacher/studentDetail.js",
     "js/teacher/worksheet.js",

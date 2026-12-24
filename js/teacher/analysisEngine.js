@@ -224,23 +224,18 @@ function buildRelativeMastery(logs,qStats){
 }
 
 // ── 신호등 분류 (순수 정답률 기반) ──
+// daysInactive 는 '앱을 연 날'(lastDate)이 아니라 '마지막으로 공부 기록이 남은 날' 기준이다 — 앱만 켜도 순항 중으로 보이던 것을 막는다.
+// 기록이 하나도 없으면 recentAcc 는 null 이고 상태는 '기록 없음'이다 (예전에는 100% · 순항 중으로 보였다).
 function analyzeStudent(sData){
-  let daysInactive=999;
-  if(sData.lastDate){
-    const today=new Date();today.setHours(0,0,0,0);
-    const last=new Date(sData.lastDate);last.setHours(0,0,0,0);
-    daysInactive=Math.floor((today-last)/(1000*60*60*24));
-  }
-  let recentAcc=100;
   const logs=sData.logs||[];
-  if(logs.length>0){
-    const recentQs=logs.slice(0,3).flatMap(l=>l.questions||[]);
-    if(recentQs.length>0)recentAcc=Math.round((recentQs.filter(q=>q.isOk).length/recentQs.length)*100);
-  }
+  const lastStudy=logs.reduce((m,l)=>{const d=String(l&&l.date||'').slice(0,10);return d>m?d:m;},'');
+  const daysInactive=lastStudy?Math.max(0,daysSince(lastStudy)):999;
+  const recentAcc=calcRawAccuracy(logs.slice(0,3).flatMap(l=>l.questions||[]));
   let color='light-grn',icon='🟢',text='순항 중';
-  if(daysInactive>=5||(recentAcc>0&&recentAcc<40)){color='light-red';icon='🔴';text='집중 케어 필요';}
-  else if(daysInactive>=3||(recentAcc>=40&&recentAcc<70)){color='light-yel';icon='🟡';text='격려 필요';}
-  return{daysInactive,recentAcc,status:{color,icon,text}};
+  if(!lastStudy){color='light-gry';icon='⚪';text='기록 없음';}
+  else if(daysInactive>=5||(recentAcc!=null&&recentAcc<40)){color='light-red';icon='🔴';text='집중 케어 필요';}
+  else if(daysInactive>=3||(recentAcc!=null&&recentAcc<70)){color='light-yel';icon='🟡';text='격려 필요';}
+  return{daysInactive,recentAcc,lastStudy,status:{color,icon,text}};
 }
 
 var daysText=d=>d===0?'오늘':d===1?'어제':d===999?'기록없음':`${d}일 전`;
