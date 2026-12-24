@@ -35,9 +35,8 @@ Host github.com
 
 ## ⚠️ index.html은 js/ 소스의 번들 결과물 — 반드시 동기화할 것
 
-이 프로젝트는 번들러가 없다. 실제로 브라우저에 서빙되는 `index.html`은
-`<script type="text/babel">` 안에 `js/` 폴더의 모든 파일을 `// ========== js\...\*.js ==========`
-마커로 이어붙인 결과물이다 (순서는 `scripts_rebuild_index.py`의 `FILES` 목록 참고).
+실제로 브라우저에 서빙되는 `index.html`은 `js/` 폴더의 모든 파일을 이어붙인 뒤(순서는 `scripts_rebuild_index.py`의
+`FILES` 목록) **Babel 로 미리 변환해서** `<script id="app-bundle">` 안에 넣은 결과물이다. 파일 경계는 `// ========== js\...\*.js ==========` 마커로 남는다.
 
 **`js/` 아래 파일만 고치고 `index.html`을 갱신하지 않으면 배포본에는 그 수정이 전혀 반영되지 않는다.**
 2026-06-22 이후 여러 커밋(오답노트·문제풀기·선생님 대시보드·생성기 수정)이 이 동기화를 누락해서, "고쳤다고 커밋했는데 실제 화면은 안 고쳐지는"
@@ -48,6 +47,18 @@ Host github.com
 "/c/Users/sam04/AppData/Local/Programs/Python/Python312/python.exe" scripts_rebuild_index.py
 ```
 를 실행해 `index.html`을 재생성한 뒤, `index.html`과 `js/*.js` 변경분을 함께 커밋한다.
+
+### 미리 변환하기 (2026-12-25)
+
+예전에는 `<script type="text/babel">` 로 두어 휴대폰이 앱을 열 때마다 전체 코드를 변환했다. 지금은 위 명령이 변환까지 끝낸다.
+
+- **준비물은 Node.js 하나**다. `node -v` 로 확인하고, 없으면 https://nodejs.org 의 LTS 판을 설치한 뒤 새 창에서 다시 실행한다. `npm install` 은 필요 없다.
+- 변환기(Babel 7.23.10, 예전에 브라우저가 쓰던 것과 같은 판)는 처음 한 번 npm 저장소에서 내려받아 임시 폴더에 두고 다시 쓴다(`tests/` 와 같은 파일, 해시 확인). 실제 변환은 `scripts_compile_app.cjs` 가 하며 옵션도 브라우저 때와 같다.
+- `js/` 에 문법 오류가 있거나 Node.js 가 없으면 오류를 보여 주고 멈춘다. **이때 `index.html` 은 바뀌지 않는다.** 오류의 줄 번호는 이어붙인 전체 기준이므로 함께 나오는 코드 조각으로 자리를 찾는다.
+- **비상용** : `scripts_rebuild_index.py --no-build` 는 Node.js 없이 예전 방식(브라우저 변환)으로 만든다. 느려지지만 동작은 같다. 다시 옵션 없이 실행하면 미리 변환한 판으로 돌아온다.
+- **브랜치끼리 `index.html` 이 충돌하면** 손으로 합치지 않는다. `js/` 를 먼저 합치고 `index.html` 은 아무 쪽이나 고른 뒤(head 를 고친 쪽이 있으면 그쪽) 스크립트를 다시 실행한다.
+- 앱 코드는 이제 문서를 읽는 도중에 바로 실행된다. 앱이 쓰는 외부 라이브러리의 `<script>` 는 **`defer`·`async` 없이** head 에 둔다(KaTeX 의 `defer` 를 뺀 이유 : 앱보다 늦게 오면 첫 화면 수식이 글자로 나온다).
+- 최상위 `const`·`let` 도 변환 뒤에는 `var` 가 되어 예전처럼 파일끼리 전역으로 공유된다. 파일을 따로따로 변환하면 Babel 임시 변수가 서로 덮어쓰므로 반드시 한 번에 변환한다.
 
 ## 🗂 js/ 폴더 구조 — 계층 → 도메인 (2026-09-11 재분류)
 
@@ -280,7 +291,7 @@ js/
   다른 학생이 누르면 '앗, 선생님이 아직 학생분들을 위해 작업중이에요! 얼른 보여드릴게요!' 창이 뜬다 (`coordLevelLocked`).
 - **'참 잘했어요' 도장** (`js/ui/stamp.js`, 그림 `stamp.webp`) : 좌표 10문제·문제풀기 10문제를 끝내면 `StampOverlay` 가 쾅 찍힌다(소리는 Web Audio 로 합성, 파일 없음).
   결과 화면에는 `StampBadge`. 그림을 바꿀 때는 원 바깥을 투명하게 자른 정사각형 webp 로 같은 이름에 덮어쓴다.
-- `scripts_rebuild_index.py`는 이제 `<script type="text/babel">` 줄을 직접 찾으므로 head에 줄을 추가해도 안전하다.
+- `scripts_rebuild_index.py`는 앱 코드가 시작되는 `<script …>` 줄을 직접 찾으므로 head에 줄을 추가해도 안전하다.
 
 ## 🔎 선생님 화면 · 문항을 학생 화면 그대로 (js/teacher/logQView.js · js/core/replay.js)
 
@@ -356,7 +367,8 @@ js/
   (2026-10-02 : 다른 화면 → 뒤로 → 홈 → 뒤로 하면 앱이 꺼지던 버그가 popstate 안 pushState 때문이었다)
   설치 앱이 `window.close()` 로 안 닫히는 기기는 [네] 뒤에 '한 번 더 누르면 나간다'는 안내를 띄운다.
 - 학생 접속 표시(`onlineStatus`) 30초 쓰기는 앱이 뒤로 가 있을 때(`document.hidden`) 멈추고, 다시 보일 때 한 번 쓴다.
-- 아직 남은 큰 부담 : 브라우저가 실행 때마다 Babel 로 약 1MB 번들을 변환한다(오래된 휴대폰에서 첫 화면이 늦음). 줄이려면 미리 변환(빌드)하는 단계가 필요하다.
+- 첫 화면 속도 : 브라우저가 실행 때마다 Babel 로 번들을 변환하던 부담은 미리 변환으로 없앴다(2026-12-25, 위 '미리 변환하기' 참고).
+  아직 남은 부담 : Tailwind 를 브라우저에서 실행하고(`cdn.tailwindcss.com`), 인쇄 때만 쓰는 html2canvas·jsPDF 도 처음에 함께 받는다.
 
 ## 📁 작업 범위 — 이 저장소 안에서만 (2026-09-11 ~)
 
@@ -369,7 +381,8 @@ dailymath_taechungyahak/
 ├── js/                      앱 소스 (계층별 폴더 — 위 "js/ 폴더 구조" 참고)
 │                            고친 뒤 반드시 scripts_rebuild_index.py 실행
 ├── index.html               js/ 의 번들 결과물 (직접 편집 금지)
-├── scripts_rebuild_index.py
+├── scripts_rebuild_index.py js/ → index.html (묶기 + 미리 변환)
+├── scripts_compile_app.cjs  위 스크립트가 부르는 변환기 (직접 실행하지 않음)
 ├── automation/              저장소 밖(Google Apps Script)에서 도는 자동화 — 붙여 넣어 쓰는 원본
 │   ├── dailyBriefing.gs     매일 8~9시 학습 브리핑 메일 (README.md 에 설치법)
 │   └── templates/           다른 교사에게 공유하는 일반판 (구글 시트 기록 → 아침 메일)

@@ -33,5 +33,5 @@
 
 ## 개발 메모
 
-`js/` 아래를 고친 뒤에는 반드시 `scripts_rebuild_index.py` 를 실행해 `index.html` 을 다시 만든다.
-`index.html` 은 `js/` 를 이어 붙인 결과물이라 직접 고치지 않는다. 자세한 내용은 `CLAUDE.md` 참고.
+`js/` 아래를 고친 뒤에는 반드시 `scripts_rebuild_index.py` 를 실행해 `index.html` 을 다시 만든다 (Node.js 필요).
+`index.html` 은 `js/` 를 이어 붙여 미리 변환한 결과물이라 직접 고치지 않는다. 자세한 내용은 `CLAUDE.md` 참고.
