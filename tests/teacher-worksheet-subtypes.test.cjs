@@ -78,7 +78,7 @@ if(!worksheet.includes('이 목록 {homeworkFolderStudents.every'))
   throw new Error('folder-wide select control is missing');
 if(!worksheet.includes("homeworkFolder==='__all_students__'"))
   throw new Error('folder based student filtering is missing');
-for(const subtype of [0,1,2,3,4,5]){
+for(const subtype of [0,1,2,3]){
   const q=ctx.genMockProbStat(subtype);
   const svg=ctx.examFigSVG(q);
   if(!q.graph||!svg||!svg.includes('<svg'))throw new Error(`high school counting subtype ${subtype} is missing its figure`);

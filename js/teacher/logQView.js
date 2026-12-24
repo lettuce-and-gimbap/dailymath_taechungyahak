@@ -7,7 +7,7 @@
    - 좌표 10문제 : 기록에는 글만 있으므로 생성기를 씨앗으로 다시 돌린다 (coordReplay — student/coordDaily.js).
                   식은 KaTeX, 그림은 학생이 문제를 풀 때 본 그림(정답 점은 숨긴 그림), 보기 그림도 그대로.
    - 기하학(기하: …) : 식 qTex · 그림 graph · 보기 순서 choices 가 있으면 그대로. 예전 기록(qTex 없음)은
-                  기하 생성기(GEO_GENS)를 씨앗으로 돌려 같은 문제를 찾아 식과 보기를 얻는다.
+                  기하 생성기(GEO_REPLAY_GENS)를 씨앗으로 돌려 같은 문제를 찾아 식과 보기를 얻는다.
    - 모의고사 · 문제풀기 검정고시 연습 : 학생 화면과 같은 MockQBody(student/mockExam.js)로 그린다.
    - 문제풀기 검정고시 · 모의고사 : 문제 글 + 그림(graph) + 보기(choices). 그림이 없는 예전 기록은
                   글에서 그림 조건을 읽어 내거나(tryReconstructGraph), 생성기를 씨앗으로 돌려 찾는다.
@@ -71,7 +71,7 @@ var _geoReplayCache=new Map();
 function geoReplay(rec){
   const txt=rec.qTxt||'';const key=txt+'|'+rec.cAns+'|'+rec.uAns;
   if(_geoReplayCache.has(key))return _geoReplayCache.get(key);
-  const pr=replaySearch(GEO_GENS,q=>q.q===txt&&String(q.choices[q.answer])===String(rec.cAns)
+  const pr=replaySearch(GEO_REPLAY_GENS,q=>q.q===txt&&String(q.choices[q.answer])===String(rec.cAns)
     &&(rec.uAns==null||rec.uAns==='미입력'||q.choices.map(String).includes(String(rec.uAns))),{limit:20000});
   _geoReplayCache.set(key,pr);return pr;
 }

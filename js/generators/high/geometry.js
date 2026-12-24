@@ -291,28 +291,21 @@ meta:{category:'geometry',type:'도형과 기하',diff:'기하'},
 
 // 3-12. 원점과 직선 사이의 거리  (기출 Q11/Q12: 2025-1, 2026-1회)
 function gen_origin_line_dist(){
-  const CASES=[
-    {a:3,b:4,c:-12,dist:'12/5'},{a:3,b:4,c:15,dist:'3'},
-    {a:3,b:4,c:-5,dist:'1'},{a:3,b:4,c:-20,dist:'4'},
-    {a:5,b:12,c:-13,dist:'1'},{a:1,b:1,c:-2,dist:'√2'},
-    {a:3,b:4,c:-25,dist:'5'},{a:5,b:12,c:-26,dist:'2'},
-    {a:3,b:4,c:10,dist:'2'},{a:4,b:3,c:-12,dist:'12/5'},
-    {a:5,b:12,c:-60,dist:'12/13'},{a:3,b:4,c:-30,dist:'6'},
-    {a:1,b:2,c:-5,dist:'√5'},{a:2,b:1,c:-4,dist:'4/√5'},
-  ];
-  const item=pick(CASES);
-  const{a,b,c,dist}=item;
+  /* 기출처럼 계수는 3·4 또는 5·12 (√ 가 자연수로 풀리는 짝) — 답은 자연수이거나 분모가 5 인 분수 */
+  const[a,b,h]=pick([[3,4,5],[4,3,5],[3,4,5],[4,3,5],[5,12,13]]);
+  const n=h===13?13*randInt(1,3):Math.random()<0.75?5*randInt(1,6):pick([6,8,9,12]);
+  const c=n*pick([-1,-1,1]),dist=n%h===0?String(n/h):`${n}/${h}`;
   const cStr=c>=0?`+${c}`:String(c);
   const lineStr=_pl([[a,'x'],[b,'y'],[c,'']]);   // 계수 1이 "1x" 로 찍히지 않게
-  // 같은 dist값이 여러 케이스에 있을 수 있으므로 완전히 다른 값만 오답으로
-  const wrongs=[...new Set(CASES.filter(x=>x.dist!==dist).map(x=>x.dist))].slice(0,3);
+  const fr=v=>v%h===0?String(v/h):`${v}/${h}`;
+  const wrongs=(n%h===0?[n+h,n>h?n-h:n+2*h,n+3*h]:[n+1,n-1,n+2]).map(fr);
   const{choices,answer}=makeChoices(dist,wrongs);
   return{topic:'원점→직선 거리',q:`원점과 직선 ${lineStr}=0 사이의 거리는?`,choices,answer,meta:{category:'geometry',type:'도형과 기하',diff:'기초'},
     sol:[
       `점 (x₀,y₀)에서 직선 Ax+By+C=0까지의 거리 = |Ax₀+By₀+C|÷√(A²+B²)`,
       `원점 (0,0)을 대입: 거리 = |${a}×0+${b}×0${cStr}|÷√(${a}²+${b}²)`,
       `= |${c}|÷√${a*a+b*b} = ${Math.abs(c)}÷√${a*a+b*b}`,
-      `= ${dist}입니다.`
+      `= ${Math.abs(c)}÷${h} = ${dist}입니다.`
     ]};
 }
 
@@ -328,9 +321,8 @@ function genMockGeometry(){
   const gens=[
     [gen_two_point_dist,4],[gen_internal_1d,2],[gen_internal_2d,4],
     [gen_line_eq,4],[gen_parallel_perp_line,5],[gen_translation,3],
-    [()=>({...genDistanceQ(),meta:{category:'geometry',type:'도형과 기하',diff:'기하'}}),2],
     [gen_circle_eq_mock,5],[gen_circle_line_rel,2],[gen_symmetry_pt,5],
-    [gen_circle_diameter_pts,3],[gen_circle_sym_move,2],[gen_origin_line_dist,2]
+    [gen_circle_diameter_pts,3],[gen_circle_sym_move,2],[gen_origin_line_dist,4]
   ];
   return weightedGen(gens.map(([f,w])=>[()=>{try{return f();}catch(e){return gen_line_eq();}},w]));
 }

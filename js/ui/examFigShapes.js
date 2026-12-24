@@ -4,7 +4,7 @@
    쓰는 곳 : js/ui/examFig.js 의 EXAM_FIG 에 종류를 더한다 (examFigSVG 가 함께 찾는다)
    중졸 생성기(js/generators/middle.js)의 graph 데이터를 그린다.
      factor_tree · area_shape · trip · grid_pts · sector · rot_solid · parallel · iso_tri · right_tri
-     similar · tri_par · menu · dice · ballbag · lines2 · circ
+     similar · tri_par · menu · route · dice · ballbag · lines2 · circ
    원칙은 examFig.js 와 같다 : 검정 선, 큰 글씨, 정답이 그림에 드러나지 않게.
    -------------------------------------------------------------------- */
 function _sv(W,H,body){return`<svg class="exfig" viewBox="0 0 ${W} ${H}" width="${W}" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto"><rect width="${W}" height="${H}" fill="#fff"/>${body}</svg>`;}
@@ -236,6 +236,14 @@ Object.assign(EXAM_FIG,{
       s+=`<rect x="${x+8}" y="8" width="${gw-16}" height="30" rx="6" fill="#d9dce2" stroke="#555"/>`+_fsWrap(cx,27,name,maxChars,{sans:true,bold:true,size:15});
       let yy=62;items.forEach(it=>{const lines=lineCount(it,maxChars);s+=_fsWrap(cx,yy,it,maxChars,{sans:true,size:16});yy+=lines*25;});x+=gw+gap;});
     return _sv(W,H,s).replace('style="max-width:100%;height:auto"','style="max-width:none;height:auto"');
+  },
+  /* 이어지는 길 (2023-2회 19번) : 장소 세 곳 사이를 ways 갈래의 길로 잇는다 */
+  route(g){
+    const X=[62,200,338],y=78;let s='';
+    g.ways.forEach((n,j)=>{const x1=X[j],x2=X[j+1];
+      for(let i=0;i<n;i++){const b=n===1?0:(i/(n-1)-0.5)*150;s+=`<path d="M ${x1} ${y} Q ${(x1+x2)/2} ${y+b} ${x2} ${y}" fill="none" stroke="#111" stroke-width="2.4"/>`;}});
+    g.places.forEach((v,i)=>{s+=`<circle cx="${X[i]}" cy="${y}" r="8" fill="#111" stroke="#fff" stroke-width="2"/>`+_fsWrap(X[i],y+68,v,7,{sans:true,bold:true,size:16});});
+    return _sv(400,176,s);
   },
   /* 주사위 */
   dice(g){
