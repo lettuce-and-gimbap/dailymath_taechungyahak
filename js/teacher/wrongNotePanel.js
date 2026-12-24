@@ -51,45 +51,25 @@ function WrongQCategoryPanel({allWrongQs,wrongQSel,setWrongQSel,wrongQShowAns,se
     const qs=Array.from(wrongQSel).map(i=>allWrongQs[i]);
     if(!qs.length)return;
     const showAns=wrongQShowAns;
-    let html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
-      @page{size:A4;margin:20mm 15mm;}
-      *{box-sizing:border-box;}
-      body{font-family:'Noto Sans KR',sans-serif;padding:16px;color:#111;font-size:14px;}
-      h1{text-align:center;font-size:20px;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:16px;}
-      .cat{font-size:13px;font-weight:900;color:#6d28d9;background:#ede9fe;padding:4px 10px;border-radius:6px;margin:18px 0 8px 0;}
-      .q{margin-bottom:24px;page-break-inside:avoid;break-inside:avoid;}
-      .qnum{font-weight:900;color:#dc2626;}
-      .qtxt{font-size:14px;font-weight:700;line-height:1.6;display:inline;}
-      .graph{margin:8px 0;}
-      .choices{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px;margin-left:14px;}
-      .choice{font-size:13px;padding:3px 0;}
-      .ans{margin-top:6px;margin-left:14px;font-size:12px;color:#dc2626;font-weight:700;}
-      .exp{margin-top:4px;margin-left:14px;padding:6px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#78350f;}
-      @media print{body{padding:0;}.no-print{display:none!important;}}
-    </style></head><body>
-    <h1>${studentName} 학생 — 오답 문제지</h1>`;
+    const items=[];
     let num=1;
     WRONG_Q_CATEGORY_ORDER.forEach(cat=>{
-      const items=(grouped[cat]||[]).filter(({i})=>wrongQSel.has(i));
-      if(!items.length)return;
-      html+=`<div class="cat">▶ ${cat}</div>`;
-      items.forEach(({q})=>{
+      const its=(grouped[cat]||[]).filter(({i})=>wrongQSel.has(i));
+      if(!its.length)return;
+      items.push({head:true,html:`▶ ${cat}`});
+      its.forEach(({q})=>{
         const effGraph=tryReconstructGraph(q);
-        const graphSvg=effGraph?`<div class="graph">${graphToSVGStr(effGraph)}</div>`:'';
-        const choicesHtml=Array.isArray(q.choices)?`<div class="choices">${q.choices.map((c,j)=>`<div class="choice">${ORD[j]||String(j+1)} ${c}</div>`).join('')}</div>`:'';
+        const fig=paperFig({...q,q:restoreQText(q)},effGraph,()=>graphToSVGStr(effGraph));
+        const graphSvg=fig?`<div class="fig">${fig}</div>`:'';
+        const long=Array.isArray(q.choices)&&q.choices.some(c=>String(c).replace(/\s/g,'').length>13);
+        const choicesHtml=Array.isArray(q.choices)?`<div class="choices${long?' one':''}">${q.choices.map((c,j)=>`<div class="choice">${ORD[j]||String(j+1)} ${paperText(c)}</div>`).join('')}</div>`:'';
         const ansText=q.cAns||(Array.isArray(q.choices)&&q.answer!=null?q.choices[q.answer]:'');
-        html+=`<div class="q"><span class="qnum">${num++}.</span> <span class="qtxt">${restoreQText(q)||''}</span>${graphSvg}${choicesHtml}`;
-        if(showAns)html+=`<div class="ans">정답: ${ansText}</div>${q.explanation?`<div class="exp">${q.explanation}</div>`:''}`;
-        html+=`</div>`;
+        const full=q.qTex||restoreQText(q)||'';
+        items.push({html:`<div class="q"><div class="qt"><span class="qnum">${num++}.</span>${paperText(full)}</div>${graphSvg}${choicesHtml}`
+          +`<div class="ans aonly">정답: ${paperText(ansText)}</div>${q.explanation?`<div class="exp aonly">${paperText(q.explanation)}</div>`:''}</div>`});
       });
     });
-    html+=`</body></html>`;
-    const w=window.open('','_blank','width=860,scrollbars=yes');
-    if(!w){alert('팝업이 차단되었습니다. 팝업을 허용해주세요.');return;}
-    w.document.write(html);
-    w.document.close();
-    w.onload=()=>{setTimeout(()=>w.print(),200);};
-    setTimeout(()=>w.print(),900);
+    openExamPaper({title:`${studentName} 학생 — 오답 문제지`,cols:1,showAns:!!showAns,ansToggle:true,items});
   };
 
   const sendHomework=async()=>{
