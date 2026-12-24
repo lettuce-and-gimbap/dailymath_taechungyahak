@@ -162,8 +162,11 @@ function gen_translation(){
 }
 
 // 3-7. 원의 방정식  (기출 Q13)
+// 기출 꼴 5가지 : 중심+반지름 · 한 축에 접함 · 직선과 원 · 원점을 지남 · 두 축에 동시에 접함
 function gen_circle_eq_mock(){
-  const t=pick([1,2,3]);
+  const t=pick([1,2,3,4,5]);
+  if(t===4)return gen_circle_through_origin();
+  if(t===5)return gen_circle_both_axes();
   if(t===1){ // 중심+반지름
     const q=genCircleQ('eq');
     return{...q,meta:{category:'geometry',type:'도형과 기하',diff:'기하'}};
@@ -191,6 +194,43 @@ function gen_circle_eq_mock(){
   }
   // 직선과 원의 관계
   return gen_circle_line_rel();
+}
+
+// 3-7-1. 원점을 지나는 원  (기출 Q13: 2021-1·2022-2회)
+// ※ 반지름은 늘 정수 : 중심은 3·4 짝(반지름 5)이나 축 위의 점만 쓴다. 풀이는 거리 공식·루트 없이 (0, 0)을 식에 넣어 r² 을 바로 구한다
+function gen_circle_through_origin(){
+  const sg=()=>pick([1,-1]),n=randInt(1,5);
+  const[h,k]=pick([[3*sg(),4*sg()],[4*sg(),3*sg()],pick([[n*sg(),0],[0,n*sg()]])]);
+  const r2=h*h+k*k,r=Math.round(Math.sqrt(r2));
+  const mkEq=(a,b,c)=>`${fmtCircleTerm(a,'x')}+${fmtCircleTerm(b,'y')}=${c}`;
+  const correct=mkEq(h,k,r2);
+  // 오답 : 부호 뒤집기 · 제곱하지 않기 · x/y 자리 바꾸기
+  const ws=[...new Set([mkEq(-h,-k,r2),mkEq(h,k,r),mkEq(k,h,r2),mkEq(-h,-k,r),mkEq(h,k,r2+1)])].filter(w=>w!==correct);
+  const{choices,answer}=makeChoices(correct,ws.slice(0,3));
+  const p0=v=>v<0?`(${v})`:`${v}`;
+  return{topic:'원의 방정식(원점을 지남)',q:`중심의 좌표가 (${h}, ${k})이고 원점을 지나는 원의 방정식은?`,choices,answer,graph:{type:'circle',h,k,r,show:'center'},meta:{category:'geometry',type:'도형과 기하',diff:'기하'},
+    sol:[
+      `중심 (${h}, ${k})를 기본형에 넣으면 ${mkEq(h,k,'r²')}입니다.`,
+      `원점을 지나므로 x=0, y=0을 넣어도 식이 맞아야 합니다.`,
+      `r² = ${p0(-h)}² + ${p0(-k)}² = ${h*h} + ${k*k} = ${r2}`,
+      `따라서 정답은 ${correct}입니다.`
+    ]};
+}
+
+// 3-7-2. x축과 y축에 동시에 접하는 원  (기출 Q13: 2024-1회) — 중심의 두 좌표는 크기가 모두 반지름과 같다
+function gen_circle_both_axes(){
+  const r=randInt(1,5),h=r*pick([1,-1]),k=r*pick([1,-1]),r2=r*r;
+  const mkEq=(a,b,c)=>`${fmtCircleTerm(a,'x')}+${fmtCircleTerm(b,'y')}=${c}`;
+  const correct=mkEq(h,k,r2);
+  const ws=[...new Set([mkEq(-h,-k,r2),mkEq(h,k,r),mkEq(-h,k,r2),mkEq(h,-k,r2)])].filter(w=>w!==correct);
+  const{choices,answer}=makeChoices(correct,ws.slice(0,3));
+  return{topic:'원의 방정식(두 축에 접함)',q:`중심의 좌표가 (${h}, ${k})이고 x축과 y축에 동시에 접하는 원의 방정식은?`,choices,answer,graph:{type:'circle',h,k,r,show:'center'},meta:{category:'geometry',type:'도형과 기하',diff:'기하'},
+    sol:[
+      `x축에 접하므로 중심에서 x축까지의 거리 ${r}, y축에 접하므로 중심에서 y축까지의 거리 ${r}이 모두 반지름입니다.`,
+      `반지름 r = ${r}이므로 r² = ${r}×${r} = ${r2}`,
+      `중심 (${h}, ${k})를 기본형 (x−a)²+(y−b)²=r²에 넣습니다. 괄호 안의 부호는 반대로 씁니다.`,
+      `따라서 정답은 ${correct}입니다.`
+    ]};
 }
 
 // 3-8. 직선과 원의 관계  (기출 Q11/Q13: 2024~2025~)
