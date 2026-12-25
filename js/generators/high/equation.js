@@ -22,6 +22,19 @@ function gen_quad_double_root(){
     ]};
 }
 
+// 2-3-1. 서로 다른 두 실근 → 가장 작은 자연수 a  (기출 Q5: 2025-1회)
+function gen_quad_two_roots(){
+  const k=randInt(1,6),c=k*k,ans=2*k+1;
+  const{choices,answer}=makeChoices(String(ans),[2*k,ans+1,2*k-1].map(String));
+  return{topic:'이차방정식 판별식',q:`이차방정식 x²+ax+${c}=0이 서로 다른 두 실근을 가질 때, 상수 a의 값이 될 수 있는 가장 작은 자연수는?`,choices,answer,meta:{category:'eq',type:'방정식과 부등식',diff:'기초'},
+    sol:[
+      `서로 다른 두 실근을 가지려면 판별식 D = a²−4c > 0 이어야 합니다.`,
+      `a²−4×${c} > 0 → a² > ${4*c}`,
+      `a는 자연수이고 ${2*k}×${2*k} = ${4*c}이므로 a > ${2*k}`,
+      `따라서 가장 작은 자연수 a는 ${ans}입니다.`
+    ]};
+}
+
 // 2-4. 근과 계수 — 비에타  (기출 Q6)
 function gen_quad_vieta(){
   const p=randInt(2,8),q=randInt(-6,7);
@@ -215,41 +228,25 @@ function gen_system_ineq(){
 
 // 2-11. 절댓값 부등식 수직선 → a  (기출 Q10 패턴B)
 function gen_abs_ineq(){
-  const t=pick([1,2]);
-  if(t===1){ // |x−c|≤r → c−r ≤ x ≤ c+r, 수직선에서 왼쪽 끝 a를 구함
-    const c=randInt(-1,3),r=randInt(1,4);
-    const lo=c-r,hi=c+r;
-    const cStr=c===0?'|x|':c>0?`|x−${c}|`:`|x+${-c}|`;
-    const cStr2=c===0?'x':c>0?`x−${c}`:`x+${-c}`;
-    const{choices,answer}=makeChoices(String(lo),[lo-1,lo+1,lo-2,hi].filter(w=>w!==lo).slice(0,3).map(String));
-    return{topic:'절댓값 부등식',q:`부등식 ${cStr}≤${r}의 해를 수직선 위에 나타내면 그림과 같다. 상수 a의 값은?`,choices,answer,
-      graph:{type:'abs_numline',lo,hi,ge:false},meta:{category:'ineq',type:'방정식과 부등식',diff:'기초'},
-      sol:[
-        `절댓값 부등식 |f(x)|≤r은 −r ≤ f(x) ≤ r으로 바꿉니다.`,
-        `${cStr} ≤ ${r} → −${r} ≤ ${cStr2} ≤ ${r}`,
-        c===0?`−${r} ≤ x ≤ ${r}`:`각 변에 ${c}를 더하면: ${lo} ≤ x ≤ ${hi}`,
-        `수직선에서 왼쪽 끝이 a이므로 a = ${lo}입니다.`
-      ]};
-  }
-  // |x−c|≥r → x≤c−r 또는 x≥c+r, 수직선에서 왼쪽 경계 a를 구함
-  const c=randInt(0,2),r=randInt(2,4);
+  /* 기출(2021-1·2021-2·2022-2·2025-2)은 모두 '≤' 꼴이라 '≥' 꼴은 내지 않는다 */
+  const c=randInt(-1,3),r=randInt(1,4);
   const lo=c-r,hi=c+r;
   const cStr=c===0?'|x|':c>0?`|x−${c}|`:`|x+${-c}|`;
   const cStr2=c===0?'x':c>0?`x−${c}`:`x+${-c}`;
-  const{choices,answer}=makeChoices(String(lo),[lo-1,lo+1,hi,lo-2].filter(w=>w!==lo).slice(0,3).map(String));
-  return{topic:'절댓값 부등식',q:`부등식 ${cStr}≥${r}의 해를 수직선 위에 나타내면 그림과 같다. 상수 a의 값은?`,choices,answer,
-    graph:{type:'abs_numline',lo,hi,ge:true},meta:{category:'ineq',type:'방정식과 부등식',diff:'기초'},
+  const{choices,answer}=makeChoices(String(lo),[lo-1,lo+1,lo-2,hi].filter(w=>w!==lo).slice(0,3).map(String));
+  return{topic:'절댓값 부등식',q:`부등식 ${cStr}≤${r}의 해를 수직선 위에 나타내면 그림과 같다. 상수 a의 값은?`,choices,answer,
+    graph:{type:'abs_numline',lo,hi,ge:false},meta:{category:'ineq',type:'방정식과 부등식',diff:'기초'},
     sol:[
-      `절댓값 부등식 |f(x)|≥r은 f(x)≤−r 또는 f(x)≥r으로 바꿉니다.`,
-      `${cStr} ≥ ${r} → ${cStr2} ≤ −${r} 또는 ${cStr2} ≥ ${r}`,
-      c===0?`x ≤ −${r} 또는 x ≥ ${r}`:`각 변에 ${c}를 더하면: x ≤ ${lo} 또는 x ≥ ${hi}`,
-      `수직선에서 왼쪽 경계가 a이므로 a = ${lo}입니다.`
+      `절댓값 부등식 |f(x)|≤r은 −r ≤ f(x) ≤ r으로 바꿉니다.`,
+      `${cStr} ≤ ${r} → −${r} ≤ ${cStr2} ≤ ${r}`,
+      c===0?`−${r} ≤ x ≤ ${r}`:`각 변에 ${c}를 더하면: ${lo} ≤ x ≤ ${hi}`,
+      `수직선에서 왼쪽 끝이 a이므로 a = ${lo}입니다.`
     ]};
 }
 
 // 방정식·부등식 디스패처
 function genMockEqInequal(){
-  return weightedGen([[gen_complex_calc,3],[gen_complex_conjugate,4],[gen_quad_double_root,1],
+  return weightedGen([[gen_complex_calc,3],[gen_complex_conjugate,4],[gen_quad_double_root,2],[gen_quad_two_roots,1],
     [gen_quad_vieta,5],[gen_from_roots,3],[gen_cubic_quartic_root,4],
     [gen_quad_extremum,5],[gen_system_eq,4],[gen_quad_ineq,3],
     [gen_system_ineq,4],[gen_abs_ineq,4]]);

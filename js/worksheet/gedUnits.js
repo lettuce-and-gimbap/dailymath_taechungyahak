@@ -994,6 +994,29 @@ function GED_IMPLY_POOL(){
   out.push({p:C('비가 오면','비가 온다'),q:C('땅이 젖으면','땅이 젖는다'),np:C('비가 오지 않으면','비가 오지 않는다'),nq:C('땅이 젖지 않으면','땅이 젖지 않는다')});
   return out;
 }
+/* '명제 고르기' 문장 모음 (v:2) — 2026-2회 16번 <보기> 의 네 갈래(계산식 · 도형 / 크다·작다 · 느낌)만 늘린다.
+   수의 성질(짝수·배수·약수·소수)은 기출 15·16번(집합·진리집합·역)에 나온 말만 쓴다. 문자 x 가 든 식이나 질문·명령문은 기출에 없어 넣지 않는다.
+   calc·num·shape·fact = 명제 [문장, 참?1:0] · size·feel = 명제가 아닌 문장. 배열을 고치면 같은 문제 번호라도 다른 문제가 되므로, 고칠 때는 버전(v)을 올리고 옛 배열을 남길 것. */
+const GED_PROP_POOL={
+  calc:[['2+3=5',1],['1+1=3',0],['4+5=9',1],['6+8=14',1],['7-3=4',1],['9-4=5',1],['3\\times4=12',1],['5\\times5=25',1],['10\\div2=5',1],
+    ['3+3=7',0],['8+7=16',0],['12-5=6',0],['20-8=11',0],['6\\times3=20',0],['2\\times7=15',0],['9\\div3=2',0],['5>3',1],['8<10',1],['2>7',0]].map(([t,ok])=>[tex(t),ok]),
+  num:[['4는 짝수이다.',1],['10은 홀수이다.',0],['12는 5의 배수이다.',0],['7은 소수이다.',1],['9는 홀수이다.',1],['15는 짝수이다.',0],['25는 짝수이다.',0],['8은 홀수이다.',0],
+    ['20은 4의 배수이다.',1],['18은 6의 배수이다.',1],['21은 7의 배수이다.',1],['100은 10의 배수이다.',1],['14는 3의 배수이다.',0],
+    ['3은 12의 약수이다.',1],['5는 16의 약수이다.',0],['2는 소수이다.',1],['11은 소수이다.',1],['9는 소수이다.',0]],
+  shape:[[`삼각형의 세 내각의 크기의 합은 ${tex('360^\\circ')}이다.`,0],['정사각형의 네 변의 길이는 모두 같다.',1],
+    [`삼각형의 세 내각의 크기의 합은 ${tex('180^\\circ')}이다.`,1],[`사각형의 네 내각의 크기의 합은 ${tex('360^\\circ')}이다.`,1],[`사각형의 네 내각의 크기의 합은 ${tex('180^\\circ')}이다.`,0],
+    [`정삼각형의 한 내각의 크기는 ${tex('60^\\circ')}이다.`,1],[`정사각형의 한 내각의 크기는 ${tex('60^\\circ')}이다.`,0],[`직각의 크기는 ${tex('90^\\circ')}이다.`,1],[`직각의 크기는 ${tex('100^\\circ')}이다.`,0],
+    ['정삼각형의 세 변의 길이는 모두 같다.',1],['마름모의 네 변의 길이는 모두 같다.',1],['직사각형의 네 각의 크기는 모두 같다.',1],
+    ['정삼각형은 이등변삼각형이다.',1],['이등변삼각형은 정삼각형이다.',0],['정사각형은 직사각형이다.',1],['직사각형은 정사각형이다.',0],['정사각형은 마름모이다.',1],
+    ['마름모는 평행사변형이다.',1],['평행사변형은 사다리꼴이다.',1],['사각형의 꼭짓점은 4개이다.',1],['삼각형의 변은 4개이다.',0]],
+  fact:[['서울은 대한민국의 수도이다.',1],['한 시간은 60분이다.',1]],
+  size:['10은 큰 수이다.','3은 작은 수이다.','30은 큰 수이다.','50은 큰 수이다.','100은 큰 수이다.','1000은 큰 수이다.','1은 작은 수이다.','2는 작은 수이다.','5는 작은 수이다.','7은 작은 수이다.','0.1은 작은 수이다.',
+    '넓이가 10인 사각형은 작다.','한 변의 길이가 5인 정사각형은 크다.'],
+  feel:['잔치국수는 맛있다.','수학은 재미있다.','오늘은 날씨가 좋다.','그 사람은 키가 크다.','이 꽃은 예쁘다.','여름은 덥다.',
+    '김치찌개는 맛있다.','된장찌개는 맛있다.','비빔밥은 맛있다.','떡볶이는 맛있다.','수박은 맛있다.','커피는 향기가 좋다.',
+    '장미꽃은 예쁘다.','벚꽃은 아름답다.','한라산은 아름답다.','가을 하늘은 아름답다.','강아지는 귀엽다.','고양이는 귀엽다.','이 옷은 멋있다.',
+    '수학은 어렵다.','영어는 어렵다.','이 문제는 쉽다.','이 책은 재미있다.','이 영화는 재미있다.','축구는 재미있다.','등산은 재미있다.','독서는 즐겁다.','이 가방은 무겁다.','우리 동네는 살기 좋다.']
+};
 /* 필요·충분조건 판별용 짝 (a:0 충분 · 1 필요 · 2 필요충분) */
 function GED_NECSUFF_POOL(){
   const out=[];
@@ -1008,6 +1031,14 @@ function GED_NECSUFF_POOL(){
      R    서로 다른 두 점에서 만날 때 정수(자연수) k 의 최댓값 = c0+r−1   ·  Rm  같은 조건의 최솟값 = c0−r+1   (c0−r<k<c0+r — 늘 가능)
      N    만나지 않을 때 자연수 k 의 최솟값 = c0+r+1 (c0−r≤1 이고 c0+r≥0 일 때만 하나로 정해진다)
      조건이 안 맞는 갈래는 같은 계열의 늘 가능한 갈래로 바꿔 읽는다(P→Tmax · N→Rm). 옛 값('큰 값'·'작은 값'·'양수 k'·'음수 k')은 P 로 읽는다. */
+  /* 원점을 지나는 원의 중심 : 반지름이 정수인 것만 — (±3,±4)·(±4,±3) 또는 축 위의 점. 다른 숫자는 부호와 큰 쪽을 지켜 가까운 꼴로 맞춘다 */
+  const originCenter=(x,y)=>{
+    const a=Math.round(x)||0,b=Math.round(y)||0;
+    if(!a&&!b)return[3,4];
+    if(!a||!b)return[a,b];
+    const big=Math.abs(a)>Math.abs(b);
+    return[(a<0?-1:1)*(big?4:3),(b<0?-1:1)*(big?3:4)];
+  };
   const TAN_ASK=['접할 때 · 자연수 k','접할 때 · 최댓값','접할 때 · 최솟값','두 점에서 만날 때 · 최댓값','두 점에서 만날 때 · 최솟값','만나지 않을 때 · 최솟값'];
   const TAN_KEY={'P':TAN_ASK[0],'Tmax':TAN_ASK[1],'Tmin':TAN_ASK[2],'R':TAN_ASK[3],'Rm':TAN_ASK[4],'N':TAN_ASK[5]};
   const tanAskNorm=ask=>(!ask||ask==='큰 값'||ask==='작은 값'||ask==='접할 때 · 양수 k'||ask==='접할 때 · 음수 k')?TAN_ASK[0]:ask;
@@ -1494,8 +1525,9 @@ function GED_NECSUFF_POOL(){
       {k:'k',label:'중근용 k (c=k²)',min:1,max:5},{k:'sg',label:'x항 부호',sel:['+','−']},{k:'r',label:'대입용 근 r',min:1,max:3},{k:'a',label:'대입용 a',min:-4,max:4},
       {k:'r1',label:'[근과 계수] 근 1',min:-5,max:5},{k:'r2',label:'[근과 계수] 근 2',min:-5,max:5}],
     def:{kind:'중근',k:2,sg:'+',r:1,a:3,r1:-1,r2:5},
+    /* '한 근 대입'은 이차방정식 기출로 확인되지 않아 랜덤에서는 내지 않는다 (직접 고르면 가능) */
     rand(){let a=rnd(-3,4);if(a===0)a=2;let r1=nz(-5,4),r2=nz(-4,5);if(r1===r2)r2=r1+1;
-      return{kind:pick(['중근','중근','한 근 대입','한 근 대입','두 근의 합 α+β','두 근의 곱 αβ','두 근으로 방정식 세우기']),
+      return{kind:pick(['중근','중근','두 근의 합 α+β','두 근의 곱 αβ','두 근으로 방정식 세우기']),
         k:rnd(1,4),sg:pick(['+','−']),r:rnd(1,3),a,r1,r2};},
     build(p){
       const kind=p.kind||'중근';
@@ -1660,7 +1692,7 @@ function GED_NECSUFF_POOL(){
     fields:[{k:'kind',label:'문제 종류',sel:['두 점 사이의 거리','원점에서의 거리','실생활 상황 (두 지점)']},
       {k:'x1',label:'A의 x',min:-3,max:4},{k:'y1',label:'A의 y',min:-3,max:4},{k:'tri',label:'가로·세로 차',sel:['3,4','4,3','6,8','8,6','1,1','2,2']}],
     def:{kind:'두 점 사이의 거리',x1:1,y1:1,tri:'3,4'},
-    rand(){return{kind:pick(['두 점 사이의 거리','두 점 사이의 거리','원점에서의 거리','실생활 상황 (두 지점)']),
+    rand(){return{kind:pick(['두 점 사이의 거리','두 점 사이의 거리','원점에서의 거리']),
       x1:rnd(-2,3),y1:rnd(-2,3),tri:pick(['3,4','4,3','3,4','4,3','6,8','8,6'])};},
     build(p){
       const kind=p.kind||'두 점 사이의 거리';
@@ -1744,8 +1776,8 @@ function GED_NECSUFF_POOL(){
     fields:[{k:'kind',label:'문제 종류',sel:['원점과 직선','점과 직선']},
       {k:'ab',label:'x, y 계수',sel:['3,4','4,3']},{k:'d',label:'정답(거리)',min:1,max:4},{k:'sg',label:'상수항 부호',sel:['−','+']},
       {k:'px',label:'[점과 직선] 점의 x',min:-4,max:4},{k:'py',label:'[점과 직선] 점의 y',min:-4,max:4}],
-    def:{kind:'원점과 직선',ab:'4,3',d:3,sg:'−',px:1,py:1},
-    rand(){return{kind:pick(['원점과 직선','원점과 직선','점과 직선']),ab:pick(['3,4','4,3']),d:rnd(1,4),sg:pick(['−','−','+']),px:nz(-3,3),py:nz(-3,3)};},
+    def:{kind:'원점과 직선',ab:'4,3',d:3,sg:'−',px:1,py:1},   // 기출(2025-1·2026-1·2026-2)은 모두 원점에서의 거리 → 랜덤은 원점만
+    rand(){return{kind:'원점과 직선',ab:pick(['3,4','4,3']),d:rnd(1,4),sg:pick(['−','−','+']),px:nz(-3,3),py:nz(-3,3)};},
     build(p){
       const kind=p.kind||'원점과 직선';
       /* ── 원점이 아닌 점에서의 거리 : 상수항을 거꾸로 맞춰 답이 정수가 되게 한다 ── */
@@ -1781,11 +1813,12 @@ function GED_NECSUFF_POOL(){
       return{q,figure,choices:ch.list,ans:ch.ans,sol,answerTex:nf(p.d)};
     }
   },
-  { id:'u13', tag:'13번', area:'C', title:'원의 방정식', src:'2023~2026 매회 13번', coord:true, gridMix:true, keepEdits:['ask','dir','a','b','r'],   /* keepEdits : 이 조건을 바꿔도 글을 고친 카드의 고친 부분은 지킨다(고치지 않은 부분만 새 문제로 바뀐다) */   /* gridMix : [전체 다시 섞기]가 그림 모양(격자 있음/없음)도 절반씩 섞는다 */
-    /* 문제 종류는 4가지만 (2026-10-30) : 반지름 주어짐 · x축에 접함 · y축에 접함 · 원과 직선의 접점.
+  { id:'u13', tag:'13번', area:'C', title:'원의 방정식', src:'2021~2026 기출 13번', coord:true, gridMix:true, keepEdits:['ask','dir','a','b','r'],   /* keepEdits : 이 조건을 바꿔도 글을 고친 카드의 고친 부분은 지킨다(고치지 않은 부분만 새 문제로 바뀐다) */   /* gridMix : [전체 다시 섞기]가 그림 모양(격자 있음/없음)도 절반씩 섞는다 */
+    /* 문제 종류는 6가지 : 반지름 주어짐 · x축에 접함 · y축에 접함 · 원점을 지나는 원 · x축·y축에 동시에 접함 · 원과 직선의 접점.
        접하는 원은 반지름 r 로 중심을 정한다(x축 접함 → 중심 y = ±r, y축 접함 → 중심 x = ±r, 부호는 입력한 중심 값의 부호를 따른다).
-       그래서 반지름을 고치면 그림 속 원의 크기가 실제로 바뀐다. 옛 저장본의 '원점을 지남'·'지름의 양 끝점'은 '반지름 주어짐'으로 읽는다. */
-    fields:[{k:'kind',label:'문제 종류',sel:['반지름 주어짐','x축에 접함','y축에 접함','원과 직선의 접점']},
+       그래서 반지름을 고치면 그림 속 원의 크기가 실제로 바뀐다. 옛 저장본의 '원점을 지남'·'지름의 양 끝점'은 '반지름 주어짐'으로 읽는다.
+       새 종류 '원점을 지나는 원'(2026-12-25)은 옛 이름 '원점을 지남'과 일부러 다르게 지었다 — 같은 이름을 쓰면 저장해 둔 옛 카드의 문제가 바뀐다. */
+    fields:[{k:'kind',label:'문제 종류',sel:['반지름 주어짐','x축에 접함','y축에 접함','원점을 지나는 원','x축·y축에 동시에 접함','원과 직선의 접점']},
       {k:'a',label:'중심 x',min:-4,max:4},{k:'b',label:'중심 y',min:-4,max:4},{k:'r',label:'반지름 r',min:1,max:4},{k:'dir',label:'[접점] 직선 종류',sel:['x=a','y=a']},
       {k:'ask',label:'[접점] 구할 것',sel:TAN_ASK},
       {k:'grid',label:'그림 모양',sel:['시험지 모양(격자 없음)','격자 있음']}],
@@ -1807,6 +1840,8 @@ function GED_NECSUFF_POOL(){
       const r=Math.max(1,Math.round(p.r)||1);
       if(p.kind==='x축에 접함')return `x축에 접하는 원은 중심에서 x축까지의 거리가 곧 반지름이라, 중심 y는 반지름에 맞춰 ${r} 또는 −${r}로 자동 정해집니다. 중심 y 칸은 위(+)·아래(−) 부호만 쓰이고, 중심 x와 반지름 r 은 마음대로 바꿀 수 있습니다. 중심을 자유롭게 옮기려면 '반지름 주어짐'을 고르세요.`;
       if(p.kind==='y축에 접함')return `y축에 접하는 원은 중심에서 y축까지의 거리가 곧 반지름이라, 중심 x는 반지름에 맞춰 ${r} 또는 −${r}로 자동 정해집니다. 중심 x 칸은 오른쪽(+)·왼쪽(−) 부호만 쓰이고, 중심 y와 반지름 r 은 마음대로 바꿀 수 있습니다. 중심을 자유롭게 옮기려면 '반지름 주어짐'을 고르세요.`;
+      if(p.kind==='x축·y축에 동시에 접함')return `두 축에 모두 접하는 원은 중심에서 두 축까지의 거리가 모두 반지름이라, 중심 x·y의 크기는 반지름 ${r}에 맞춰 자동 정해집니다. 중심 x·y 칸은 부호(오른쪽·왼쪽, 위·아래)만 쓰입니다.`;
+      if(p.kind==='원점을 지나는 원'){const[a,b]=originCenter(p.a,p.b);return `반지름이 정수가 되는 중심만 씁니다 : (±3, ±4) · (±4, ±3) 또는 축 위의 점. 다른 숫자를 쓰면 부호를 지켜 가까운 꼴로 바꿉니다(지금 중심 (${a}, ${b})). 중심 x나 y 한쪽을 0으로 두면 축 위의 점이 됩니다. 반지름은 중심으로 정해지므로 반지름 칸은 쓰이지 않습니다.`;}
       if(p.kind==='원과 직선의 접점'){
         const a=Math.round(p.a)||0,b=Math.round(p.b)||0,c0=p.dir==='x=a'?a:b,eff=tanEff(c0,r,p.ask);
         const want=TAN_KEY[eff],cur=tanAskNorm(p.ask);
@@ -1815,10 +1850,16 @@ function GED_NECSUFF_POOL(){
       }
       return '';
     },
-    rand(){const kind=pick(['반지름 주어짐','반지름 주어짐','x축에 접함','y축에 접함','원과 직선의 접점']);
-      const r=rnd(1,3);let a=nz(-3,3),b=nz(-3,3);
+    rand(){const kind=pick(['반지름 주어짐','반지름 주어짐','x축에 접함','y축에 접함','원점을 지나는 원','x축·y축에 동시에 접함','원과 직선의 접점']);
+      let r=rnd(1,3);let a=nz(-3,3),b=nz(-3,3);
       if(kind==='x축에 접함')b=b<0?-r:r;
       if(kind==='y축에 접함')a=a<0?-r:r;
+      if(kind==='x축·y축에 동시에 접함'){r=rnd(1,4);a=a<0?-r:r;b=b<0?-r:r;}
+      if(kind==='원점을 지나는 원'){
+        if(Math.random()<1/3){const n=nz(-4,4);[a,b]=pick([[n,0],[0,n]]);}   // 3번에 1번은 중심이 축 위
+        else{const s=pick([[3,4],[4,3]]);a=s[0]*pick([1,-1]);b=s[1]*pick([1,-1]);}
+        r=Math.round(Math.sqrt(a*a+b*b));
+      }
       const grid=pick(['시험지 모양(격자 없음)','격자 있음']);
       if(kind==='원과 직선의 접점'){
         /* 기출은 중심이 원점이라 6할은 원점(양수 a · 두 점에서 만날 때 · 만나지 않을 때), 나머지는 중심을 옮긴 같은 갈래.
@@ -1870,29 +1911,36 @@ function GED_NECSUFF_POOL(){
         return{q,figure,choices:ch.list,ans:ch.ans,sol,answerTex:nf(kv)};
       }
       /* 반지름 r 이 원의 크기를 정한다. 접하는 원은 중심을 r 에 맞춰 옮긴다 (부호는 입력한 중심의 부호) */
-      const r=Math.max(1,Math.round(p.r)||1);
+      let r=Math.max(1,Math.round(p.r)||1);
       let a=p.a,b=p.b,why;
+      const org=p.kind==='원점을 지나는 원',both=p.kind==='x축·y축에 동시에 접함';
+      if(org){[a,b]=originCenter(p.a,p.b);r=Math.round(Math.sqrt(a*a+b*b));}   // 반지름은 늘 정수
       const R2=r*r,R=r,Rtx=String(r);
       if(p.kind==='x축에 접함'){b=(p.b<0?-1:1)*r;why=`x축(가로선)에 딱 붙어 있으므로, 중심에서 x축까지의 세로 거리가 곧 반지름입니다. 중심의 y가 ${par(b)}이니 길이는 ${nf(r)}입니다.`;}
       else if(p.kind==='y축에 접함'){a=(p.a<0?-1:1)*r;why=`y축(세로선)에 딱 붙어 있으므로, 중심에서 y축까지의 가로 거리가 곧 반지름입니다. 중심의 x가 ${par(a)}이니 길이는 ${nf(r)}입니다.`;}
+      else if(both){a=(p.a<0?-1:1)*r;b=(p.b<0?-1:1)*r;why=`x축과 y축에 모두 딱 붙어 있으므로, 중심에서 x축까지의 거리와 y축까지의 거리가 모두 반지름입니다. 길이는 ${nf(r)}입니다.`;}
+      else if(org)why=`원점을 지나므로 ${tex('x=0,\\ y=0')}을 넣어도 식이 맞아야 합니다. ${tex(`r^2=${par(-a)}^2+${par(-b)}^2=${nf(a*a)}+${nf(b*b)}=${nf(R2)}`)}`;
       else why=`반지름을 문제에서 바로 주었습니다. 길이는 ${nf(r)}입니다.`;
-      const eqOf=(a,b,k)=>`(${xm(a)})^2+(${ym(b)})^2=${nf(k)}`;
+      const eqOf=(a,b,k)=>org?`${a?`(${xm(a)})`:'x'}^2+${b?`(${ym(b)})`:'y'}^2=${nf(k)}`:`(${xm(a)})^2+(${ym(b)})^2=${nf(k)}`;
       const eq=a===0&&b===0?`x^2+y^2=${nf(R2)}`:eqOf(a,b,R2);
       const cands=[eqOf(-a,-b,R2),eqOf(b,a,R2),eqOf(a,b,(r+1)**2),eqOf(a,b,r),eqOf(-a,b,R2)];
       const ch=pickChoices(eq,cands,k=>eqOf(a,b,R2+k));
-      const cond={'반지름 주어짐':`반지름의 길이가 ${tex(nf(r))}인`,'x축에 접함':'x축에 접하는','y축에 접함':'y축에 접하는'}[p.kind]||`반지름의 길이가 ${tex(nf(r))}인`;
+      const cond={'원점을 지나는 원':'원점을 지나는','x축·y축에 동시에 접함':'x축과 y축에 동시에 접하는','반지름 주어짐':`반지름의 길이가 ${tex(nf(r))}인`,'x축에 접함':'x축에 접하는','y축에 접함':'y축에 접하는'}[p.kind]||`반지름의 길이가 ${tex(nf(r))}인`;
       const q=`중심의 좌표가 ${tex(pr(a,b))}이고 ${cond} 원의 방정식은?`;
       const lim=Math.ceil(Math.max(Math.abs(a)+R,Math.abs(b)+R))+1;
       /* 기출 그림에는 '중심' 같은 글자 없이 점과 안내 점선만 그려진다 */
       const items=[{t:'circle',cx:a,cy:b,r:R},{t:'pt',x:a,y:b,guide:true,r:7}];
       if(p.kind==='x축에 접함')items.push({t:'seg',x1:a,y1:b,x2:a,y2:0,color:GREEN,width:4,dash:'9 6'},{t:'pt',x:a,y:0,color:GREEN,r:6});
       else if(p.kind==='y축에 접함')items.push({t:'seg',x1:a,y1:b,x2:0,y2:b,color:GREEN,width:4,dash:'9 6'},{t:'pt',x:0,y:b,color:GREEN,r:6});
+      else if(both)items.push({t:'seg',x1:a,y1:b,x2:a,y2:0,color:GREEN,width:4,dash:'9 6'},{t:'seg',x1:a,y1:b,x2:0,y2:b,color:GREEN,width:4,dash:'9 6'},{t:'pt',x:a,y:0,color:GREEN,r:6},{t:'pt',x:0,y:b,color:GREEN,r:6});
+      else if(org)items.push({t:'seg',x1:a,y1:b,x2:0,y2:0,color:GREEN,width:4,dash:'9 6'},{t:'pt',x:0,y:0,color:GREEN,r:6});
       else items.push({t:'seg',x1:a,y1:b,x2:a+R,y2:b,color:GREEN,width:4,dash:'9 6'},{t:'text',x:a+R/2,y:b<0?b-0.8:b+0.35,s:'r='+nf(R),size:19,color:GREEN,anchor:'middle'});
       const ex2=exam&&examFigSVG({graph:{type:'circle',h:a,k:b,r:R,show:'center'},q:{q:'중심의 좌표가 ('}});
       const figure=ex2?fig(ex2):fig(planeSVG({xmin:-lim,xmax:lim,ymin:-lim,ymax:lim,s:Math.min(34,Math.floor(340/lim)),maxW:420},items));
       const sol=[`원의 기본 모양은 ${tex('(x-a)^2+(y-b)^2=r^2')}입니다. 중심 ${tex(pr(a,b))}를 자리에 넣습니다. (괄호 안 부호는 반대!)`,
         why,
-        `오른쪽에는 반지름을 <b>두 번 곱한 값</b>을 씁니다. ${tex(`${Rtx}\\times${Rtx}=${nf(R2)}`)}`,
+        org?`이 값이 바로 오른쪽에 쓸 수입니다 : <b>${nf(R2)}</b> (이미 제곱한 값이라 다시 제곱하지 않습니다)`
+          :`오른쪽에는 반지름을 <b>두 번 곱한 값</b>을 씁니다. ${tex(`${Rtx}\\times${Rtx}=${nf(R2)}`)}`,
         `따라서 ${tex(eq)}`];
       return{q,figure,choices:ch.list,ans:ch.ans,sol,answerTex:eq,layout:'two'};
     }
@@ -1930,6 +1978,8 @@ function GED_NECSUFF_POOL(){
       {k:'num',label:'원소 종류',sel:['글자 (a, b, c)','숫자 (1, 2, 3)']},
       {k:'seed',label:'문제 번호 (바꾸면 다른 원소·다른 문제)',min:1,max:999}],
     def:{kind:'n(A∪B) 개수',nA:3,nB:3,k:1,num:'숫자 (1, 2, 3)',seed:7},
+    /* seed 가 없는 예전 카드에서 문제 번호로만 만드는 종류를 고르면 모든 카드가 같은 문제가 되므로 그때 번호를 정해 준다 */
+    fix(p,k){return k==='kind'&&p.seed==null&&(p.kind==='A=B 상수 a'||p.kind==='집합 고르기')?{...p,seed:rnd(1,999)}:p;},
     /* 기출 15번은 1~9 에서 흩어진 3~5개짜리 두 집합(예: {1,3,5,7,9}, {3,4,5,6}) — seed 가 있으면 원소를 그렇게 흩어 뽑는다(seed 없는 예전 저장본은 {a,b,c} 앞에서부터 그대로) */
     rand(){const nA=rnd(3,5),nB=rnd(3,4);
       /* 차집합이 빈 집합이 되지 않도록 겹치는 개수를 n(A) 보다 작게 잡는다 */
@@ -1947,7 +1997,7 @@ function GED_NECSUFF_POOL(){
         const asIs=rg0()<0.7,one=asIs?shuffleWith(rg0,POS)[0]:shuffleWith(rg0,NEG)[0];
         const rest=asIs?shuffleWith(rg0,NEG).slice(0,3):shuffleWith(rg0,POS).slice(0,3);
         const chs=shuffleWith(rg0,[one,...rest]),ans=chs.indexOf(one);
-        return{q:asIs?'다음 중 집합인 것은?':'다음 중 집합이 <b>아닌</b> 것은?',choices:chs,raw:true,layout:'one',ans,answerRaw:one,
+        return{qk:'집합 고르기'+chs.slice().sort().join('|'),q:asIs?'다음 중 집합인 것은?':'다음 중 집합이 <b>아닌</b> 것은?',choices:chs,raw:true,layout:'one',ans,answerRaw:one,
           sol:[`집합은 <b>기준이 분명해서</b> 누가 봐도 같은 결과가 나오는 모임입니다. '작다·크다·유명하다·예쁘다' 같은 말은 사람마다 달라 집합이 아닙니다.`,`따라서 ${asIs?'집합인 것':'집합이 아닌 것'}은 '${one}' 입니다.`]};
       }
       /* ── 두 집합이 같을 때 상수 a (2023-1 · 2025-2회 15번) ── */
@@ -2020,24 +2070,35 @@ function GED_NECSUFF_POOL(){
     }
   },
   { id:'u16', tag:'16번', area:'D', title:'명제', src:'2023~2026 매회 16번',
-    fields:[{k:'kind',label:'문제 종류',sel:['명제 고르기','역','대우','부정 (아닌 것)','진리집합','조건과 상수 a','필요·충분조건']},{k:'seed',label:'문제 번호 (바꾸면 다른 문제)',min:1,max:999}],
-    def:{kind:'명제 고르기',seed:7},
-    rand(){return{kind:pick(['명제 고르기','명제 고르기','역','역','대우','대우','진리집합','진리집합','조건과 상수 a','조건과 상수 a','필요·충분조건']),seed:rnd(1,999)};},   // 기출 15·16번 : 부정은 기출에 없어 뽑지 않고(직접 고르면 가능), 필요·충분조건은 상수 a 꼴을 주로
+    fields:[{k:'kind',label:'문제 종류',sel:['명제 고르기','역','대우','부정 (아닌 것)','진리집합','조건과 상수 a','필요·충분조건']},{k:'seed',label:'문제 번호 (바꾸면 다른 문제)',min:1,max:9999}],
+    /* v:2 = 늘린 문장 모음(GED_PROP_POOL). v 가 없는 예전 저장본은 옛 문장 모음으로 읽어 같은 문제가 그대로 나온다. 조건을 직접 바꾸는 순간 v:2 가 된다 */
+    def:{kind:'명제 고르기',seed:7,v:2},
+    fix(p,k){return k==='kind'||k==='seed'?{...p,v:2}:p;},
+    rand(){return{kind:pick(['명제 고르기','명제 고르기','역','역','대우','대우','진리집합','진리집합','조건과 상수 a','조건과 상수 a']),seed:rnd(1,9999),v:2};},   // 기출 15·16번 : 부정과 '무슨 조건인가?' 판별은 확인한 기출에 없어 뽑지 않는다(직접 고르면 가능). 필요·충분조건은 상수 a 꼴로만
     build(p){
       const rng=mulberry(p.seed*7919+11);const T=['ㄱ','ㄴ','ㄷ','ㄹ'];
       if(p.kind==='명제 고르기'){
         const P=[tex('2+3=5'),'삼각형의 세 내각의 크기의 합은 '+tex('360^\\circ')+'이다.','4는 짝수이다.','10은 홀수이다.','서울은 대한민국의 수도이다.',tex('1+1=3'),'정사각형의 네 변의 길이는 모두 같다.','12는 5의 배수이다.',tex('7')+'은 소수이다.','한 시간은 60분이다.'];
         const N=['10은 큰 수이다.','잔치국수는 맛있다.','수학은 재미있다.','오늘은 날씨가 좋다.','그 사람은 키가 크다.','이 꽃은 예쁘다.','3은 작은 수이다.','여름은 덥다.'];
-        const ps=shuffleWith(rng,P).slice(0,2),ns=shuffleWith(rng,N).slice(0,2);
-        const items=shuffleWith(rng,[{s:ps[0],ok:true},{s:ps[1],ok:true},{s:ns[0],ok:false},{s:ns[1],ok:false}]);
+        let four;
+        if(p.v>=2){   // 기출처럼 [계산식·수] 1 + [도형·상식] 1 + [크다·작다] 1 + [느낌] 1
+          const B=GED_PROP_POOL,one=arr=>arr[Math.floor(rng()*arr.length)];
+          const yes=([s,t])=>({s,ok:true,why:t?'참인 문장 → 명제':'거짓인 문장 → 거짓이어도 명제'});
+          four=[yes(one([...B.calc,...B.num])),yes(one([...B.shape,...B.fact])),
+            {s:one(B.size),ok:false,why:`'크다·작다'의 기준이 없음 → 명제 아님`},{s:one(B.feel),ok:false,why:'사람마다 다름 → 명제 아님'}];
+        }else{
+          const ps=shuffleWith(rng,P).slice(0,2),ns=shuffleWith(rng,N).slice(0,2);
+          four=[{s:ps[0],ok:true},{s:ps[1],ok:true},{s:ns[0],ok:false},{s:ns[1],ok:false}];
+        }
+        const items=shuffleWith(rng,four);
         const okIdx=items.map((it,i)=>it.ok?i:-1).filter(i=>i>=0);const correct=okIdx.map(i=>T[i]).join(', ');
         const pairs=[];for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)pairs.push(`${T[i]}, ${T[j]}`);
         const others=shuffleWith(rng,pairs.filter(x=>x!==correct)).slice(0,3);const chs=shuffleWith(rng,[correct,...others]).sort();
         const ans=chs.indexOf(correct);
         const q=`명제인 것을 &lt;보기&gt;에서 고른 것은?`;
         const figure=`<div class="fig" style="text-align:left"><div class="boxk"><div style="text-align:center;font-size:.85em;margin-bottom:4px">&lt;보 기&gt;</div>${items.map((it,i)=>`<div>${T[i]}. ${it.s}</div>`).join('')}</div></div>`;
-        const sol=[`참·거짓을 정할 수 있는 문장만 고릅니다.`,...items.map((it,i)=>`${T[i]} : ${it.ok?'참인지 거짓인지 정할 수 있음 → 명제':'사람마다 다름 → 명제 아님'}`),`따라서 ${correct}`];
-        return{q,figure,choices:chs,raw:true,layout:'one',ans,sol,answerRaw:correct};
+        const sol=[`참·거짓을 정할 수 있는 문장만 고릅니다.`,...items.map((it,i)=>`${T[i]} : ${it.why?it.why:it.ok?'참인지 거짓인지 정할 수 있음 → 명제':'사람마다 다름 → 명제 아님'}`),`따라서 ${correct}`];
+        return{q,qk:q+items.map(it=>it.s).sort().join('|'),figure,choices:chs,raw:true,layout:'one',ans,sol,answerRaw:correct};
       }
       if(p.kind==='대우'||p.kind==='역'||p.kind==='부정 (아닌 것)'){
         const mode=p.kind==='역'?'역':(p.kind==='대우'?'대우':'부정');
@@ -2049,7 +2110,7 @@ function GED_NECSUFF_POOL(){
         const opts=[{s:mk(e.q,e.p),ok:mode==='역'},{s:mk(e.np,e.nq),ok:mode==='부정'},
           {s:mk(e.nq,e.np),ok:mode==='대우'},{s:mk(e.p,e.nq),ok:false}];
         const sh=shuffleWith(rng,opts),ans=sh.findIndex(o=>o.ok);
-        const q=`명제 '${mk(e.p,e.q)}'의 ${mode==='부정'?'부정':mode}은?`;
+        const q=`명제 '${mk(e.p,e.q)}'의 ${mode==='대우'?'대우는':mode+'은'}?`;
         const sol=mode==='역'
           ?[`역 = <b>앞뒤만 바꿉니다.</b> 부정하지 않습니다.`,`앞의 '${e.p.e}'와 뒤의 '${e.q.e}'의 자리를 맞바꿉니다.`,`따라서 '${target}'`]
           :mode==='대우'

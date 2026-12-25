@@ -162,8 +162,12 @@ function gen_translation(){
 }
 
 // 3-7. 원의 방정식  (기출 Q13)
+// 기출 꼴 6가지 : 중심+반지름 · 한 축에 접함 · 직선과 원(한 점에서 만남) · 원점을 지남 · 두 축에 동시에 접함 · 직선과 원(만나지 않음)
 function gen_circle_eq_mock(){
-  const t=pick([1,2,3]);
+  const t=pick([1,2,3,4,5,6]);
+  if(t===6)return gen_circle_line_apart();
+  if(t===4)return gen_circle_through_origin();
+  if(t===5)return gen_circle_both_axes();
   if(t===1){ // 중심+반지름
     const q=genCircleQ('eq');
     return{...q,meta:{category:'geometry',type:'도형과 기하',diff:'기하'}};
@@ -193,22 +197,74 @@ function gen_circle_eq_mock(){
   return gen_circle_line_rel();
 }
 
-// 3-8. 직선과 원의 관계  (기출 Q11/Q13: 2024~2025~)
+// 3-7-1. 원점을 지나는 원  (기출 Q13: 2021-1·2022-2회)
+// ※ 반지름은 늘 정수 : 중심은 3·4 짝(반지름 5)이나 축 위의 점만 쓴다. 풀이는 거리 공식·루트 없이 (0, 0)을 식에 넣어 r² 을 바로 구한다
+function gen_circle_through_origin(){
+  const sg=()=>pick([1,-1]),n=randInt(1,5);
+  const[h,k]=pick([[3*sg(),4*sg()],[4*sg(),3*sg()],pick([[n*sg(),0],[0,n*sg()]])]);
+  const r2=h*h+k*k,r=Math.round(Math.sqrt(r2));
+  const mkEq=(a,b,c)=>`${fmtCircleTerm(a,'x')}+${fmtCircleTerm(b,'y')}=${c}`;
+  const correct=mkEq(h,k,r2);
+  // 오답 : 부호 뒤집기 · 제곱하지 않기 · x/y 자리 바꾸기
+  const ws=[...new Set([mkEq(-h,-k,r2),mkEq(h,k,r),mkEq(k,h,r2),mkEq(-h,-k,r),mkEq(h,k,r2+1)])].filter(w=>w!==correct);
+  const{choices,answer}=makeChoices(correct,ws.slice(0,3));
+  const p0=v=>v<0?`(${v})`:`${v}`;
+  return{topic:'원의 방정식(원점을 지남)',q:`중심의 좌표가 (${h}, ${k})이고 원점을 지나는 원의 방정식은?`,choices,answer,graph:{type:'circle',h,k,r,show:'center'},meta:{category:'geometry',type:'도형과 기하',diff:'기하'},
+    sol:[
+      `중심 (${h}, ${k})를 기본형에 넣으면 ${mkEq(h,k,'r²')}입니다.`,
+      `원점을 지나므로 x=0, y=0을 넣어도 식이 맞아야 합니다.`,
+      `r² = ${p0(-h)}² + ${p0(-k)}² = ${h*h} + ${k*k} = ${r2}`,
+      `따라서 정답은 ${correct}입니다.`
+    ]};
+}
+
+// 3-7-2. x축과 y축에 동시에 접하는 원  (기출 Q13: 2024-1회) — 중심의 두 좌표는 크기가 모두 반지름과 같다
+function gen_circle_both_axes(){
+  const r=randInt(1,5),h=r*pick([1,-1]),k=r*pick([1,-1]),r2=r*r;
+  const mkEq=(a,b,c)=>`${fmtCircleTerm(a,'x')}+${fmtCircleTerm(b,'y')}=${c}`;
+  const correct=mkEq(h,k,r2);
+  const ws=[...new Set([mkEq(-h,-k,r2),mkEq(h,k,r),mkEq(-h,k,r2),mkEq(h,-k,r2)])].filter(w=>w!==correct);
+  const{choices,answer}=makeChoices(correct,ws.slice(0,3));
+  return{topic:'원의 방정식(두 축에 접함)',q:`중심의 좌표가 (${h}, ${k})이고 x축과 y축에 동시에 접하는 원의 방정식은?`,choices,answer,graph:{type:'circle',h,k,r,show:'center'},meta:{category:'geometry',type:'도형과 기하',diff:'기하'},
+    sol:[
+      `x축에 접하므로 중심에서 x축까지의 거리 ${r}, y축에 접하므로 중심에서 y축까지의 거리 ${r}이 모두 반지름입니다.`,
+      `반지름 r = ${r}이므로 r² = ${r}×${r} = ${r2}`,
+      `중심 (${h}, ${k})를 기본형 (x−a)²+(y−b)²=r²에 넣습니다. 괄호 안의 부호는 반대로 씁니다.`,
+      `따라서 정답은 ${correct}입니다.`
+    ]};
+}
+
+// 3-8. 직선과 원의 관계 : 한 점에서 만날 때  (기출 Q13: 2026-1·2회)
 function gen_circle_line_rel(){
-  // 기출 13번 대조(2021~2026): 직선과 원은 '한 점에서 만날 때'(2026-1·2026-2)만 나왔다 → '만나지 않을 때' 문제는 뺐다
   const r=pick([2,3,4,5]);
   // 2026년 1회는 y=a, 2회는 x=a로 출제되어 두 방향을 모두 연습한다.
   const lineType=pick(['h','v']),axisName=lineType==='v'?'x':'y',position=lineType==='v'?'오른쪽':'위쪽';
   const correct=String(r);
   const{choices,answer}=makeChoices(correct,[r-1,r+1,r+2].filter(w=>w!==r&&w>0).map(String));
-  return{topic:'직선과 원',q:`자연수 a에 대하여 직선 ${axisName}=a와 원 x²+y²=${r*r}이 한 점에서 만날 때, a의 값은?`,choices,answer,
+  return{topic:'직선과 원',q:`자연수 a에 대하여 직선 ${axisName}=a와 원 x²+y²=${r*r}${r===4?'이':'가'} 한 점에서 만날 때, a의 값은?`,choices,answer,
     graph:{type:'circle_line',h:0,k:0,r,lineType,lineVal:r},
     meta:{category:'geometry',type:'도형과 기하',diff:'기초'},
     sol:[
-      `원 x²+y²=${r*r}의 중심은 원점(0,0)이고, 우변 ${r*r}은 반지름의 제곱(${r}×${r})이므로 반지름은 ${r}입니다.`,
+      `원 x²+y²=${r*r}의 중심은 원점(0,0)이고, 반지름의 제곱이 ${r*r}(=${r}×${r})이므로 반지름은 ${r}입니다.`,
       `직선 ${axisName}=a가 원과 한 점에서 만난다 = 접한다 → 원점에서 ${position}으로 반지름 ${r}칸을 간 원의 가장자리에 직선이 닿습니다.`,
       `따라서 |a| = ${r}`,
       `a는 자연수이므로 a = ${r}입니다.`
+    ]};
+}
+
+// 3-8-1. 직선과 원이 만나지 않을 때  (기출 Q12: 2025-1회) — 그림의 직선은 원에서 한 칸 떨어져 있고 이름표(x=a)만 쓴다
+function gen_circle_line_apart(){
+  const r=pick([2,3,4,5]);
+  const lineType=pick(['h','v']),axisName=lineType==='v'?'x':'y',position=lineType==='v'?'오른쪽':'위쪽';
+  const{choices,answer}=makeChoices(String(r+1),[r-1,r,r+2].map(String));
+  return{topic:'직선과 원(만나지 않음)',q:`직선 ${axisName}=a와 원 x²+y²=${r*r}${r===4?'이':'가'} 만나지 않을 때, 자연수 a의 최솟값은?`,choices,answer,
+    graph:{type:'circle_line',h:0,k:0,r,lineType,lineVal:r+1},
+    meta:{category:'geometry',type:'도형과 기하',diff:'기초'},
+    sol:[
+      `원 x²+y²=${r*r}의 중심은 원점(0,0)이고, 반지름의 제곱이 ${r*r}(=${r}×${r})이므로 반지름은 ${r}입니다.`,
+      `a=${r}이면 직선이 원의 가장자리에 닿아 한 점에서 만납니다.`,
+      `만나지 않으려면 직선이 반지름 ${r}칸보다 더 ${position}에 있어야 하므로 a > ${r}`,
+      `a는 자연수이므로 ${r}보다 큰 가장 작은 수는 ${r+1}입니다.`
     ]};
 }
 
@@ -291,28 +347,21 @@ meta:{category:'geometry',type:'도형과 기하',diff:'기하'},
 
 // 3-12. 원점과 직선 사이의 거리  (기출 Q11/Q12: 2025-1, 2026-1회)
 function gen_origin_line_dist(){
-  const CASES=[
-    {a:3,b:4,c:-12,dist:'12/5'},{a:3,b:4,c:15,dist:'3'},
-    {a:3,b:4,c:-5,dist:'1'},{a:3,b:4,c:-20,dist:'4'},
-    {a:5,b:12,c:-13,dist:'1'},{a:1,b:1,c:-2,dist:'√2'},
-    {a:3,b:4,c:-25,dist:'5'},{a:5,b:12,c:-26,dist:'2'},
-    {a:3,b:4,c:10,dist:'2'},{a:4,b:3,c:-12,dist:'12/5'},
-    {a:5,b:12,c:-60,dist:'12/13'},{a:3,b:4,c:-30,dist:'6'},
-    {a:1,b:2,c:-5,dist:'√5'},{a:2,b:1,c:-4,dist:'4/√5'},
-  ];
-  const item=pick(CASES);
-  const{a,b,c,dist}=item;
+  /* 기출처럼 계수는 3·4 또는 5·12 (√ 가 자연수로 풀리는 짝) — 답은 자연수이거나 분모가 5 인 분수 */
+  const[a,b,h]=pick([[3,4,5],[4,3,5],[3,4,5],[4,3,5],[5,12,13]]);
+  const n=h===13?13*randInt(1,3):Math.random()<0.75?5*randInt(1,6):pick([6,8,9,12]);
+  const c=n*pick([-1,-1,1]),dist=n%h===0?String(n/h):`${n}/${h}`;
   const cStr=c>=0?`+${c}`:String(c);
   const lineStr=_pl([[a,'x'],[b,'y'],[c,'']]);   // 계수 1이 "1x" 로 찍히지 않게
-  // 같은 dist값이 여러 케이스에 있을 수 있으므로 완전히 다른 값만 오답으로
-  const wrongs=[...new Set(CASES.filter(x=>x.dist!==dist).map(x=>x.dist))].slice(0,3);
+  const fr=v=>v%h===0?String(v/h):`${v}/${h}`;
+  const wrongs=(n%h===0?[n+h,n>h?n-h:n+2*h,n+3*h]:[n+1,n-1,n+2]).map(fr);
   const{choices,answer}=makeChoices(dist,wrongs);
   return{topic:'원점→직선 거리',q:`원점과 직선 ${lineStr}=0 사이의 거리는?`,choices,answer,meta:{category:'geometry',type:'도형과 기하',diff:'기초'},
     sol:[
       `점 (x₀,y₀)에서 직선 Ax+By+C=0까지의 거리 = |Ax₀+By₀+C|÷√(A²+B²)`,
       `원점 (0,0)을 대입: 거리 = |${a}×0+${b}×0${cStr}|÷√(${a}²+${b}²)`,
       `= |${c}|÷√${a*a+b*b} = ${Math.abs(c)}÷√${a*a+b*b}`,
-      `= ${dist}입니다.`
+      `= ${Math.abs(c)}÷${h} = ${dist}입니다.`
     ]};
 }
 
@@ -328,9 +377,8 @@ function genMockGeometry(){
   const gens=[
     [gen_two_point_dist,4],[gen_internal_1d,2],[gen_internal_2d,4],
     [gen_line_eq,4],[gen_parallel_perp_line,5],[gen_translation,3],
-    [()=>({...genDistanceQ(),meta:{category:'geometry',type:'도형과 기하',diff:'기하'}}),2],
-    [gen_circle_eq_mock,5],[gen_circle_line_rel,2],[gen_symmetry_pt,5],
-    [gen_circle_diameter_pts,3],[gen_circle_sym_move,2],[gen_origin_line_dist,2]
+    [gen_circle_eq_mock,5],[gen_circle_line_rel,2],[gen_circle_line_apart,1],[gen_symmetry_pt,5],
+    [gen_circle_diameter_pts,3],[gen_circle_sym_move,2],[gen_origin_line_dist,4]
   ];
   return weightedGen(gens.map(([f,w])=>[()=>{try{return f();}catch(e){return gen_line_eq();}},w]));
 }

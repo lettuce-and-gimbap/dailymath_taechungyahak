@@ -45,7 +45,9 @@ assert(orientations.has('h')&&orientations.has('v'),'circle tangent bank should 
 const student=fs.readFileSync('js/student/mockExam.js','utf8');
 const teacher=fs.readFileSync('js/teacher/worksheet.js','utf8');
 assert(student.includes('overflow-wrap:anywhere')&&student.includes('min-w-0 overflow-visible'),'student mock question cards should allow long question content to wrap');
-assert(teacher.includes('grid-template-columns:repeat(${cols},minmax(0,1fr))')&&teacher.includes('.q svg{display:block;max-width:100%'),'teacher mock print should constrain figures to each question column');
+// 모의고사 인쇄는 ui/examPaper.js 한 군데에서 만든다 : 단은 내용에 밀려 넓어지지 않고(min-width:0) 그림은 단 너비를 넘지 않는다
+const paper=fs.readFileSync('js/ui/examPaper.js','utf8');
+assert(teacher.includes('openExamPaper({title:examSheet.title,cols')&&paper.includes('.col{flex:1;min-width:0')&&paper.includes('.q svg{max-width:100%'),'teacher mock print should constrain figures to each question column');
 assert(student.includes("examMode==='random'?20:10"),'student full/weak counts');
 assert(teacher.includes("examMode==='weak'?10:20"),'teacher full/weak counts');
 assert(teacher.includes('문제지 PDF 저장 / 인쇄')&&teacher.includes('답지 포함 PDF / 인쇄'),'teacher PDF and answer print actions');
