@@ -87,6 +87,7 @@ js/
 │                  examFig.js · examFigShapes.js = 기출 모양 그림(graph 데이터 → SVG)
 ├── student/       학생 화면 (홈 · 문제풀기 · 기하학 · 모의고사 · 기록 · 숙제)
 ├── teacher/       선생님 화면 (학생관리 · 상세분석 · 오답노트 · 공지 · 학습지)
+│                  learningData.js(계산) · classOverview.js(화면) = 학습 기록 모아 보기
 └── app.js         진입점
 ```
 
@@ -295,6 +296,20 @@ js/
 - 기하학 : 새 기록에 `qTex · choices · answerIdx` 를 남긴다. 예전 기록은 `GEO_GENS` 로 씨앗 찾기.
 - 모의고사 : 새 기록에 `graph` 를 남긴다. 그림이 없던 예전 기록은 `tryReconstructGraph` → 안 되면 그림이 있을 법한 문제만 생성기 씨앗 찾기.
 - 새 문제 종류(탭)를 만들면 기록에 식·그림을 다시 그릴 재료(씨앗 또는 graph·qTex·choices)를 남기고 `LogQView` 에 분기를 하나 더한다.
+
+## 📊 선생님 화면 · 학습 기록 모아 보기 (2026-12-25 · js/teacher/learningData.js · classOverview.js)
+
+학생관리 탭 맨 위 `ClassOverview`(반 전체 : 먼저 살펴볼 학생 · 학생×영역 정답률 표 → 칸을 누르면 세부 유형과 틀린 문제)와
+학생 상세 맨 위 `StudentSnapshot`(요약 문장 · 살펴볼 점 · 4주 달력 · 영역별 정답률). 기간은 7·14·30일, 바로 앞 같은 길이의 기간과 비교한다.
+
+- **계산은 `learningData.js`(순수 함수), 그리기는 `classOverview.js`** 에만 둔다. 이미 불러온 `users.logs` 만 쓰고 Firestore 를 더 읽지 않는다.
+  logs 는 50개까지만 남으므로(`LD_LOG_CAP`) 직전 기간이 잘렸을 수 있으면 비교를 보여 주지 않는다.
+- 기준 : 색 80·60%(브리핑 메일과 같음), 5문항 미만은 색 없음(`LD_MIN_Q`), '먼저 살펴볼 학생'은 10문항 이상일 때만 판단(`LD_ALERT_Q`), 30일 넘게 쉰 학생은 아래 목록에만.
+- **새 문제 유형·탭을 만들면** 기록에 `topic`(세부 유형)과 `meta.type`(영역)을 남긴다. 영역 이름이 아닌 유형 이름만 남기는 기록이면 `LD_HIGH_TOPIC`/`LD_MID_TOPIC` 에 추가.
+  2026-12-25 이전 모의고사 기록에는 `topic` 이 없어 '세부 유형 기록 없음'으로 묶인다.
+- 신호등(`analyzeStudent`)의 '며칠 전'은 앱을 연 날(`lastDate`)이 아니라 **마지막 학습 기록 날짜**다. 기록이 없으면 '기록 없음'(예전에는 100%·순항 중으로 보였다).
+- 카드 안 버튼은 전역 `min-height:54px` 대신 `.ld` 규칙(`LD_CSS`)으로 높이를 준다.
+- 검사 : `node tests/teacher-learning-data.test.cjs`
 
 ## 📝 모의고사 탭 · 시험지 모양 (2026-10-06 · js/student/mockExam.js `MockQBody`)
 
