@@ -135,13 +135,16 @@ function StudentAnalysisTab(){
   });
   const toggleSort=key=>{if(sortBy===key)setSortAsc(v=>!v);else{setSortBy(key);setSortAsc(key==='name');}};
 
-  const LIGHT_CLS={'light-red':'bg-red-50 text-red-700 border border-red-200','light-yel':'bg-yellow-50 text-yellow-700 border border-yellow-200','light-grn':'bg-green-50 text-green-700 border border-green-200'};
-  const STATUS_DOT={'light-red':'bg-red-400','light-yel':'bg-yellow-400','light-grn':'bg-emerald-400'};
+  const LIGHT_CLS={'light-red':'bg-red-50 text-red-700 border border-red-200','light-yel':'bg-yellow-50 text-yellow-700 border border-yellow-200','light-grn':'bg-green-50 text-green-700 border border-green-200','light-gry':'bg-gray-100 text-gray-500 border border-gray-200'};
+  const STATUS_DOT={'light-red':'bg-red-400','light-yel':'bg-yellow-400','light-grn':'bg-emerald-400','light-gry':'bg-gray-300'};
 
   return(<div className="p-4 pb-36 space-y-4">
 
     {/* ── 학생 의견 수신함 ── */}
     <StudentFeedbackPanel/>
+
+    {/* ── 반 전체 학습 현황 (teacher/classOverview.js) ── */}
+    {!loading&&students.length>0&&<ClassOverview students={students} folders={customFolders} onSelect={setSelected}/>}
 
     {/* ── 최근 학습 세션 ── */}
     {recentSessions.length>0&&<div className="bg-white rounded-2xl p-4 shadow-sm">
@@ -242,8 +245,8 @@ function StudentAnalysisTab(){
           {/* 이름 */}
           <div className="text-[11px] font-black text-gray-800 truncate w-full text-center">{s.name||s.id}</div>
           {/* 정답률 */}
-          <div className="text-[10px] font-bold text-gray-500">{a.recentAcc}%</div>
-          {/* 마지막 */}
+          <div className="text-[10px] font-bold text-gray-500">{a.recentAcc==null?'–':`${a.recentAcc}%`}</div>
+          {/* 마지막으로 공부한 날 */}
           <div className="text-[9px] text-gray-400 truncate w-full text-center">
             {isOnline?'🟢 접속중':daysText(a.daysInactive)}
           </div>
