@@ -359,12 +359,12 @@ function examExtrasHTML(q){
   const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   let h='';
   if(q.boxUnit)h+=`<div style="text-align:right;font-size:12px;margin-top:4px">${esc(q.boxUnit)}</div>`;
-  if(q.box)h+=`<div style="border:1.5px solid #888;padding:8px 12px;margin:6px 0;text-align:center;word-spacing:16px">${esc(q.box)}</div>`;
+  if(q.box)h+=`<div style="border:1.5px solid #888;padding:8px 12px;margin:6px 0;text-align:center;word-spacing:16px">${/^[-−\d.\s,]+$/.test(q.box)?esc(q.box):examHtml(toExamTex(q.box))}</div>`;
   if(q.table){const td='border:1px solid #888;padding:3px 10px;text-align:center';
-    h+=`<table style="border-collapse:collapse;margin:8px auto;font-size:13px">${q.table.head?`<tr>${q.table.head.map(c=>`<th style="${td};background:#eee">${esc(c)}</th>`).join('')}</tr>`:''}`
-      +q.table.rows.map((r,i)=>`<tr>${r.map(c=>`<td style="${td}${q.table.sumRow&&i===q.table.rows.length-1?';background:#eee;font-weight:700':''}">${esc(c)}</td>`).join('')}</tr>`).join('')+'</table>';}
+    h+=`<table style="border-collapse:collapse;margin:8px auto;font-size:13px">${q.table.head?`<tr>${q.table.head.map(c=>`<th style="${td};background:#eee">${examHtml(toExamTex(c))}</th>`).join('')}</tr>`:''}`
+      +q.table.rows.map((r,i)=>`<tr>${r.map(c=>`<td style="${td}${q.table.sumRow&&i===q.table.rows.length-1?';background:#eee;font-weight:700':''}">${examHtml(toExamTex(c))}</td>`).join('')}</tr>`).join('')+'</table>';}
   const g=q.graph;
-  if(g&&g.type==='system_eq')h+=`<div style="margin:6px 0 6px 24px;border-left:2px solid #333;padding-left:10px;line-height:1.7">${g.eqs.map(esc).join('<br>')}</div>`;
+  if(g&&g.type==='system_eq')h+=`<div style="margin:6px 0;text-align:center">${examHtml(`$\\begin{cases}${g.eqs.map(e=>_exRunTex(e)).join('\\\\')}\\end{cases}$`)}</div>`;
   else if(g){const f=examFigSVG(q)||(typeof graphToSVGStr==='function'?graphToSVGStr(g):'');if(f)h+=`<div style="margin:8px auto;max-width:300px">${f}</div>`;}
   return h;
 }
