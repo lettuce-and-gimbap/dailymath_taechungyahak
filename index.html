@@ -456,7 +456,8 @@ var HIGH_Q_SPECIFIC={
   '내분점(수직선)':[_q(2023,1,11),_q(2024,1,11),_q(2025,2,10),_q(2026,2,11)],
   '내분점(좌표평면)':[_q(2023,2,11),_q(2024,2,9),_q(2025,1,10),_q(2026,1,11)],
   '직선과 원':[_q(2024,2,11),_q(2026,1,13),_q(2026,2,13)],
-  '원점→직선 거리':[_q(2025,1,12),_q(2026,1,12),_q(2026,2,12)],
+  '직선과 원(만나지 않음)':[_q(2025,1,12)],
+  '원점→직선 거리':[_q(2025,1,11),_q(2026,1,12),_q(2026,2,12)],
   '직선 방정식':[_q(2023,1,12),_q(2023,2,12),_q(2024,1,12),_q(2024,2,12),_q(2025,1,12),_q(2025,2,12),_q(2026,1,12)],
   '평행 직선':[_q(2023,2,12),_q(2024,1,12),_q(2025,1,12),_q(2025,2,12),_q(2021,2,12),_q(2022,1,12)],
   '수직 직선':[_q(2023,1,12),_q(2024,2,12),_q(2025,1,12)],
@@ -565,6 +566,7 @@ var HIGH_Q_SOURCE={
   '내분점(수직선)':'Q10~11 (2023-1·2024-1·2025-2·2026-2회)',
   '내분점(좌표평면)':'Q9~11 (2023-2·2024-2·2025-1·2026-1회)',
   '직선과 원':'Q11 (2024-2회) · Q13 (2026-1·2회)',
+  '직선과 원(만나지 않음)':'Q12 (2025-1회)',
   '원점→직선 거리':'Q11~12 (2025-1회, 2026-1회)',
   '직선 방정식':'Q12 (2023~2026년 매회)',
   '평행 직선':'Q12 (2023~2026년)',
@@ -5008,9 +5010,10 @@ function gen_translation(){
 }
 
 // 3-7. 원의 방정식  (기출 Q13)
-// 기출 꼴 5가지 : 중심+반지름 · 한 축에 접함 · 직선과 원 · 원점을 지남 · 두 축에 동시에 접함
+// 기출 꼴 6가지 : 중심+반지름 · 한 축에 접함 · 직선과 원(한 점에서 만남) · 원점을 지남 · 두 축에 동시에 접함 · 직선과 원(만나지 않음)
 function gen_circle_eq_mock(){
-  const t=pick([1,2,3,4,5]);
+  const t=pick([1,2,3,4,5,6]);
+  if(t===6)return gen_circle_line_apart();
   if(t===4)return gen_circle_through_origin();
   if(t===5)return gen_circle_both_axes();
   if(t===1){ // 중심+반지름
@@ -5079,22 +5082,37 @@ function gen_circle_both_axes(){
     ]};
 }
 
-// 3-8. 직선과 원의 관계  (기출 Q11/Q13: 2024~2025~)
+// 3-8. 직선과 원의 관계 : 한 점에서 만날 때  (기출 Q13: 2026-1·2회)
 function gen_circle_line_rel(){
-  // 기출 13번 대조(2021~2026): 직선과 원은 '한 점에서 만날 때'(2026-1·2026-2)만 나왔다 → '만나지 않을 때' 문제는 뺐다
   const r=pick([2,3,4,5]);
   // 2026년 1회는 y=a, 2회는 x=a로 출제되어 두 방향을 모두 연습한다.
   const lineType=pick(['h','v']),axisName=lineType==='v'?'x':'y',position=lineType==='v'?'오른쪽':'위쪽';
   const correct=String(r);
   const{choices,answer}=makeChoices(correct,[r-1,r+1,r+2].filter(w=>w!==r&&w>0).map(String));
-  return{topic:'직선과 원',q:`자연수 a에 대하여 직선 ${axisName}=a와 원 x²+y²=${r*r}이 한 점에서 만날 때, a의 값은?`,choices,answer,
+  return{topic:'직선과 원',q:`자연수 a에 대하여 직선 ${axisName}=a와 원 x²+y²=${r*r}${r===4?'이':'가'} 한 점에서 만날 때, a의 값은?`,choices,answer,
     graph:{type:'circle_line',h:0,k:0,r,lineType,lineVal:r},
     meta:{category:'geometry',type:'도형과 기하',diff:'기초'},
     sol:[
-      `원 x²+y²=${r*r}의 중심은 원점(0,0)이고, 우변 ${r*r}은 반지름의 제곱(${r}×${r})이므로 반지름은 ${r}입니다.`,
+      `원 x²+y²=${r*r}의 중심은 원점(0,0)이고, 반지름의 제곱이 ${r*r}(=${r}×${r})이므로 반지름은 ${r}입니다.`,
       `직선 ${axisName}=a가 원과 한 점에서 만난다 = 접한다 → 원점에서 ${position}으로 반지름 ${r}칸을 간 원의 가장자리에 직선이 닿습니다.`,
       `따라서 |a| = ${r}`,
       `a는 자연수이므로 a = ${r}입니다.`
+    ]};
+}
+
+// 3-8-1. 직선과 원이 만나지 않을 때  (기출 Q12: 2025-1회) — 그림의 직선은 원에서 한 칸 떨어져 있고 이름표(x=a)만 쓴다
+function gen_circle_line_apart(){
+  const r=pick([2,3,4,5]);
+  const lineType=pick(['h','v']),axisName=lineType==='v'?'x':'y',position=lineType==='v'?'오른쪽':'위쪽';
+  const{choices,answer}=makeChoices(String(r+1),[r-1,r,r+2].map(String));
+  return{topic:'직선과 원(만나지 않음)',q:`직선 ${axisName}=a와 원 x²+y²=${r*r}${r===4?'이':'가'} 만나지 않을 때, 자연수 a의 최솟값은?`,choices,answer,
+    graph:{type:'circle_line',h:0,k:0,r,lineType,lineVal:r+1},
+    meta:{category:'geometry',type:'도형과 기하',diff:'기초'},
+    sol:[
+      `원 x²+y²=${r*r}의 중심은 원점(0,0)이고, 반지름의 제곱이 ${r*r}(=${r}×${r})이므로 반지름은 ${r}입니다.`,
+      `a=${r}이면 직선이 원의 가장자리에 닿아 한 점에서 만납니다.`,
+      `만나지 않으려면 직선이 반지름 ${r}칸보다 더 ${position}에 있어야 하므로 a > ${r}`,
+      `a는 자연수이므로 ${r}보다 큰 가장 작은 수는 ${r+1}입니다.`
     ]};
 }
 
@@ -5215,7 +5233,7 @@ function genMockGeometry(){
     [gen_two_point_dist,4],[gen_internal_1d,2],[gen_internal_2d,4],
     [gen_line_eq,4],[gen_parallel_perp_line,5],[gen_translation,3],
     [()=>({...genDistanceQ(),meta:{category:'geometry',type:'도형과 기하',diff:'기하'}}),2],
-    [gen_circle_eq_mock,5],[gen_circle_line_rel,2],[gen_symmetry_pt,5],
+    [gen_circle_eq_mock,5],[gen_circle_line_rel,2],[gen_circle_line_apart,1],[gen_symmetry_pt,5],
     [gen_circle_diameter_pts,3],[gen_circle_sym_move,2],[gen_origin_line_dist,2]
   ];
   return weightedGen(gens.map(([f,w])=>[()=>{try{return f();}catch(e){return gen_line_eq();}},w]));
@@ -18009,7 +18027,7 @@ var MOCK_SUBTYPES_HIGH={
     ['복소수의 계산',gen_complex_calc],['켤레복소수',gen_complex_conjugate],['중근 조건',gen_quad_double_root],['근과 계수의 관계',gen_quad_vieta],['근으로 이차방정식 만들기',gen_from_roots],['삼차·사차방정식의 근',gen_cubic_quartic_root],['이차함수의 최댓값·최솟값',gen_quad_extremum],['연립방정식',gen_system_eq],['이차부등식',gen_quad_ineq],['연립부등식',gen_system_ineq],['절댓값 부등식과 수직선',gen_abs_ineq]
   ],
   '도형과 기하':[
-    ['두 점 사이의 거리',gen_two_point_dist],['수직선의 내분점',gen_internal_1d],['좌표평면의 내분점',gen_internal_2d],['직선의 방정식',gen_line_eq],['평행·수직인 직선',gen_parallel_perp_line],['좌표의 평행이동',gen_translation],['원의 방정식',gen_circle_eq_mock],['원점을 지나는 원',gen_circle_through_origin],['두 축에 동시에 접하는 원',gen_circle_both_axes],['원과 직선의 접함',gen_circle_line_rel],['대칭이동',gen_symmetry_pt],['두 점을 지름으로 하는 원',gen_circle_diameter_pts],['원과 점의 대칭이동',gen_circle_sym_move],['원점과 직선 사이의 거리',gen_origin_line_dist]
+    ['두 점 사이의 거리',gen_two_point_dist],['수직선의 내분점',gen_internal_1d],['좌표평면의 내분점',gen_internal_2d],['직선의 방정식',gen_line_eq],['평행·수직인 직선',gen_parallel_perp_line],['좌표의 평행이동',gen_translation],['원의 방정식',gen_circle_eq_mock],['원점을 지나는 원',gen_circle_through_origin],['두 축에 동시에 접하는 원',gen_circle_both_axes],['원과 직선의 접함',gen_circle_line_rel],['원과 직선이 만나지 않음',gen_circle_line_apart],['대칭이동',gen_symmetry_pt],['두 점을 지름으로 하는 원',gen_circle_diameter_pts],['원과 점의 대칭이동',gen_circle_sym_move],['원점과 직선 사이의 거리',gen_origin_line_dist]
   ],
   '집합과 함수':[
     ['집합의 원소',gen_set_elements],['집합의 연산과 원소 개수',gen_set_count],['합집합·교집합 개수',gen_set_union_inter_sum],['같은 집합이 되는 조건',gen_set_equal_const],['진리집합',gen_truth_set],['명제와 역·대우',gen_proposition],['필요조건·충분조건',gen_nec_suff],['합성함수',gen_composite_func],['역함수',gen_inverse_func],['유리함수의 점근선',gen_rational_asymptote],['무리함수의 평행이동',gen_radical_translate]
