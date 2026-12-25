@@ -22,6 +22,7 @@ var GED_DEF_CFG={title:'고졸 검정고시 수학 · 좌표 완전정복 학습
   qs:1,      // 문제 글자 배율 (문제 본문·보기)
   ms:1.2,     // 숫자·수식 배율 (학생이 숫자를 잘 읽도록 기본을 조금 크게)
   cs:1,      // 개념 카드 글자 배율
+  font:'Jua',lh:1.7,fit:true,   // 학습지 글꼴(GS.FONTS) · 줄 간격 · 개념을 1쪽에 맞춰 줄이기
   /* 핵심 점 찍기(p1) 실전 문항을 만들 때 쓰는 설정 — 섞을 종류 · 식 보이기 · 모눈 · 좌표 쓰기 */
   kp:{kinds:['무리함수 시작점','유리함수 점근선 교점','이차함수 최대·최소 점'],eq:'식 숨기기',grid:'모눈 있음',write:'동그라미만'}};
 
@@ -354,37 +355,101 @@ function GedNumField({label,value,min,max,onCommit}){
   return<label>{label}<input type="number" value={v} min={min} max={max} onChange={change} onBlur={()=>{const n=parseInt(v,10);if(!isNaN(n)&&n!==value){clearTimeout(tRef.current);onCommit(n);}}}/></label>;
 }
 
-/* 글자 편집 도구막대 — 서식 · 글자색 · 형광펜 · 수식(LaTeX) · 마크다운 안내. 편집 칸을 누른 뒤(또는 글을 드래그해 선택한 뒤) 누른다. */
-function GedFormatBar({getRoot}){
+/* 글자 편집 도구막대 — 되돌리기 · 글꼴 · 크기 · 서식 · 글자색 · 형광펜 · 정렬 · 수식(LaTeX) · 마크다운 안내.
+   편집 칸을 누른 뒤(또는 글을 드래그해 선택한 뒤) 누른다. compact : A4 편집 화면에서 쓰는 한 줄짜리 */
+var GED_FONT_PCT=[60,70,80,90,100,115,130,150,175,200,240,290];
+function GedFormatBar({getRoot,compact}){
   const COLORS=GS.EDIT_COLORS,HL=GS.EDIT_HL;
-  const size=dir=>{const r=getRoot(),sel=window.getSelection();const h=sel&&sel.rangeCount?sel.anchorNode&&(sel.anchorNode.nodeType===1?sel.anchorNode:sel.anchorNode.parentElement).closest('[contenteditable="true"]'):null;
-    if(!h||!r||!r.contains(h)||!GS.sizeStep(h,dir))hint();};
+  const last=useRef(null);                 // 마지막으로 고른 자리 — 글꼴·크기 목록을 열면 선택이 풀리므로 보관해 두었다가 되살린다
+  const[now,setNow]=useState({});          // 커서가 놓인 글의 글꼴·크기·서식 (도구막대에 비춰 준다)
+  const hostOf=n=>{const e=n&&(n.nodeType===1?n:n.parentElement);const h=e&&e.closest('[contenteditable="true"]');const r=getRoot();return h&&r&&r.contains(h)?h:null;};
+  useEffect(()=>{
+    const f=()=>{
+      const sel=window.getSelection();if(!sel||!sel.rangeCount)return;
+      const h=hostOf(sel.anchorNode);if(!h)return;
+      last.current={h,r:sel.getRangeAt(0).cloneRange()};
+      const r0=sel.getRangeAt(0);let n=r0.startContainer;
+      if(n.nodeType===3&&r0.startOffset===n.length&&!sel.isCollapsed&&n.nextSibling)n=n.nextSibling;   // 앞 글의 끝에서 시작한 선택은 다음 글의 모양을 읽는다
+      const el=n.nodeType===1?n:n.parentElement,cs=getComputedStyle(el),q=c=>{try{return document.queryCommandState(c);}catch(e){return false;}};
+      const pct=Math.round(100*(parseFloat(cs.fontSize)||16)/(parseFloat(getComputedStyle(h).fontSize)||16));
+      const fam=cs.fontFamily.split(',')[0].replace(/["']/g,'').trim();
+      const nx={pct,fam,b:q('bold'),i:q('italic'),u:q('underline'),s:q('strikeThrough'),al:cs.textAlign};
+      setNow(o=>Object.keys(nx).every(k=>o[k]===nx[k])?o:nx);
+    };
+    document.addEventListener('selectionchange',f);return()=>document.removeEventListener('selectionchange',f);
+  },[]);
+  /* 편집 칸에 선택이 없으면 마지막 자리를 되살린다. 돌려주는 값 = 편집 칸 */
+  const host=()=>{
+    const sel=window.getSelection();const h=sel&&sel.rangeCount?hostOf(sel.anchorNode):null;
+    if(h&&h.contains(document.activeElement))return h;
+    const l=last.current;if(!l||!l.h.isConnected||!hostOf(l.h)||!l.h.contains(l.r.startContainer))return h;
+    l.h.focus({preventScroll:true});sel.removeAllRanges();sel.addRange(l.r);return l.h;
+  };
   const keep=e=>e.preventDefault();   // 눌러도 편집 칸의 선택이 풀리지 않게
   const hint=()=>alert('먼저 고칠 글 안을 눌러 커서를 두거나, 서식을 줄 글을 드래그해서 선택해 주세요.');
-  const run=(cmd,val)=>{if(!GS.fmt(getRoot(),cmd,val))hint();};
-  const B=({t,title,on,style})=><button type="button" title={title} onMouseDown={keep} onClick={on} className="px-3 rounded-lg bg-gray-100 text-gray-800 text-sm font-black" style={{minHeight:'38px',minWidth:'38px',...style}}>{t}</button>;
-  const Sw=({c,title,on})=><button type="button" className="sw" title={title} onMouseDown={keep} onClick={on} style={{width:28,height:28,minWidth:0,minHeight:0,padding:0,borderRadius:999,border:'2px solid #cbd5e1',background:c==='transparent'?'repeating-linear-gradient(45deg,#fff 0 4px,#e5e7eb 4px 8px)':c,flex:'none'}}/>;
-  return<div className="gfb noprint sticky top-0 z-20 bg-white border-2 border-indigo-200 rounded-2xl p-2 mt-2 shadow-md">
-    <style>{`.gfb button{min-height:38px!important}.gfb button.sw{min-height:0!important;min-width:0!important}`}</style>
-    <div className="flex flex-wrap gap-1.5 items-center">
-      <B t="B" title="굵게 (Ctrl+B)" on={()=>run('bold')} style={{fontWeight:900}}/>
-      <B t="I" title="기울임 (Ctrl+I)" on={()=>run('italic')} style={{fontStyle:'italic'}}/>
-      <B t="U" title="밑줄 (Ctrl+U)" on={()=>run('underline')} style={{textDecoration:'underline'}}/>
-      <B t="S" title="취소선 (Ctrl+Shift+X)" on={()=>run('strikeThrough')} style={{textDecoration:'line-through'}}/>
-      <B t="A−" title="글자 줄이기 (Ctrl+[)" on={()=>size(-1)}/>
-      <B t="A+" title="글자 키우기 (Ctrl+])" on={()=>size(1)}/>
-      <span className="text-[11px] font-bold text-gray-500 ml-1">글자색</span>
-      {COLORS.map(([c,n],i)=><Sw key={c} c={c} title={`${n} (Ctrl+Alt+${i+1})`} on={()=>run('foreColor',c)}/>)}
-      <span className="text-[11px] font-bold text-gray-500 ml-1">형광펜</span>
-      {HL.map(([c,n],i)=><Sw key={c} c={c} title={`${n} (Ctrl+Alt+${['7','8','9','0','-'][i]})`} on={()=>run('hiliteColor',c)}/>)}
-      <B t="∑ 수식" title="커서 자리에 수식(LaTeX) 넣기" on={()=>{if(!GS.openMath(getRoot()))hint();}} style={{background:'#e0e7ff',color:'#3730a3'}}/>
-      <B t="⌫ 서식 지우기" title="선택한 글의 서식 지우기" on={()=>run('removeFormat')}/>
+  const act=fn=>{const h=host();if(!h||fn(h)===false)hint();};
+  const run=(cmd,val)=>act(()=>GS.fmt(getRoot(),cmd,val));
+  const B=(t,title,on,style,active)=><button type="button" title={title} aria-label={title} onMouseDown={keep} onClick={on} className={`px-2.5 rounded-lg text-sm font-black flex-none whitespace-nowrap ${active?'bg-indigo-600 text-white':'bg-gray-100 text-gray-800'}`} style={{minHeight:'38px',minWidth:'38px',...style}}>{t}</button>;
+  const Sw=(c,title,on)=><button key={c} type="button" className="sw" title={title} aria-label={title} onMouseDown={keep} onClick={on} style={{width:28,height:28,minWidth:0,minHeight:0,padding:0,borderRadius:999,border:'2px solid #cbd5e1',background:c==='transparent'?'repeating-linear-gradient(45deg,#fff 0 4px,#e5e7eb 4px 8px)':c,flex:'none'}}/>;
+  const bar=<span className="w-px h-6 bg-gray-300 flex-none"/>;
+  const selCls='rounded-lg bg-gray-100 text-gray-800 text-xs font-bold px-2 flex-none';
+  const pcts=GED_FONT_PCT.includes(now.pct)||!now.pct?GED_FONT_PCT:[...GED_FONT_PCT,now.pct].sort((a,b)=>a-b);
+  const known=GS.FONTS.some(f=>f[1]===now.fam);
+  return<div className={'gfb noprint bg-white border-2 border-indigo-200 p-2 '+(compact?'border-x-0 border-t-0':'sticky top-0 z-20 rounded-2xl mt-2 shadow-md')}>
+    <style>{`.gfb button,.gfb select{min-height:38px!important}.gfb button.sw{min-height:0!important;min-width:0!important}`}</style>
+    <div className={'flex gap-1.5 items-center '+(compact?'overflow-x-auto lg:flex-wrap':'flex-wrap')}>
+      {B(<svg width="17" height="15" viewBox="0 0 17 15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{display:'inline-block'}}><path d="M5.5 1.5 2 5l3.5 3.5M2 5h8a4.5 4.5 0 0 1 0 9H6"/></svg>,'되돌리기 (Ctrl+Z)',()=>{const h=host();if(h)GS.undo(h);})}
+      {B(<svg width="17" height="15" viewBox="0 0 17 15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{display:'inline-block'}}><path d="M11.5 1.5 15 5l-3.5 3.5M15 5H7a4.5 4.5 0 0 0 0 9h4"/></svg>,'다시 하기 (Ctrl+Y)',()=>{const h=host();if(h)GS.undo(h,true);})}
+      {bar}
+      <select title="선택한 글의 글꼴" aria-label="선택한 글의 글꼴" className={selCls} style={{width:118}} value={known?now.fam:''} onChange={e=>{const f=e.target.value;if(f)act(()=>GS.setFont(getRoot(),f));}}>
+        {!known&&<option value="">글꼴</option>}
+        {GS.FONTS.map(([n,f])=><option key={f} value={f} style={{fontFamily:GS.fontStack(f)}}>{n}</option>)}</select>
+      {B('A−','글자 줄이기 (Ctrl+[)',()=>act(h=>GS.sizeStep(h,-1)))}
+      <select title="선택한 글의 크기" aria-label="선택한 글의 크기" className={selCls} style={{width:72}} value={now.pct||100} onChange={e=>{const v=+e.target.value/100;act(h=>GS.setSize(h,v));}}>
+        {pcts.map(v=><option key={v} value={v}>{v}%</option>)}</select>
+      {B('A+','글자 키우기 (Ctrl+])',()=>act(h=>GS.sizeStep(h,1)))}
+      {bar}
+      {B('B','굵게 (Ctrl+B)',()=>run('bold'),{fontWeight:900},now.b)}
+      {B('I','기울임 (Ctrl+I)',()=>run('italic'),{fontStyle:'italic'},now.i)}
+      {B('U','밑줄 (Ctrl+U)',()=>run('underline'),{textDecoration:'underline'},now.u)}
+      {B('S','취소선 (Ctrl+Shift+X)',()=>run('strikeThrough'),{textDecoration:'line-through'},now.s)}
+      {B(<span>x<sup>2</sup></span>,'위 첨자',()=>run('superscript'))}
+      {B(<span>x<sub>2</sub></span>,'아래 첨자',()=>run('subscript'))}
+      {bar}
+      {[['left','왼쪽 정렬',[14,9,14,7]],['center','가운데 정렬',[14,8,14,8]],['right','오른쪽 정렬',[14,9,14,7]]].map(([a,t,w])=><React.Fragment key={a}>{B(
+        <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true" style={{display:'inline-block'}}>{w.map((x,i)=><rect key={i} x={a==='left'?1:a==='right'?15-x:8-x/2} y={1+i*3.4} width={x} height="1.8" fill="currentColor"/>)}</svg>,
+        t,()=>act(()=>GS.setAlign(getRoot(),a)),null,now.al===a)}</React.Fragment>)}
+      {bar}
+      <span className="text-[11px] font-bold text-gray-500 flex-none">글자색</span>
+      {COLORS.map(([c,n],i)=>Sw(c,`글자색 ${n} (Ctrl+Alt+${i+1})`,()=>run('foreColor',c)))}
+      <span className="text-[11px] font-bold text-gray-500 flex-none">형광펜</span>
+      {HL.map(([c,n],i)=>Sw(c,`형광펜 ${n} (Ctrl+Alt+${['7','8','9','0','-'][i]})`,()=>run('hiliteColor',c)))}
+      {bar}
+      {B('∑ 수식','커서 자리에 수식(LaTeX) 넣기',()=>act(()=>GS.openMath(getRoot())),{background:'#e0e7ff',color:'#3730a3'})}
+      {B('서식 지우기','선택한 글의 서식 지우기',()=>run('removeFormat'))}
     </div>
-    <div className="text-[11px] text-gray-600 font-medium mt-1.5 leading-relaxed">
+    {!compact&&<div className="text-[11px] text-gray-600 font-medium mt-1.5 leading-relaxed">
+      글꼴·크기·색은 <b>드래그해서 고른 글</b>에만 들어갑니다. 학습지 전체는 위의 [학습지 글꼴]·[글자] 막대로 바꿉니다.<br/>
       마크다운처럼 바로 써도 됩니다 : <b>**굵게**</b> · <i>*기울임*</i> · <s>~~취소선~~</s> · <mark>==형광펜==</mark> · <b>$x^2+1$</b>(수식) — 닫는 기호를 치는 순간 바뀝니다.
       <b> 수식을 누르면 다시 고칠 수 있습니다.</b><br/>
-      단축키 : <b>Ctrl+]</b> 글자 키우기 · <b>Ctrl+[</b> 줄이기(선택한 글, 없으면 커서 낱말) · <b>Ctrl+Alt+1~6</b> 글자색(빨·주·초·파·보·검) · <b>Ctrl+Alt+7·8·9·0</b> 형광펜 · <b>Ctrl+Alt+-</b> 형광펜 끄기 · <b>Ctrl+Shift+X</b> 취소선<br/> 고친 카드는 노란 테두리가 되고, 조건 상자의 [↩ 생성 상태로]로 되돌릴 수 있습니다.</div>
+      단축키 : <b>Ctrl+Z</b> 되돌리기 · <b>Ctrl+Y</b> 다시 하기 · <b>Ctrl+]</b> 글자 키우기 · <b>Ctrl+[</b> 줄이기(선택한 글, 없으면 커서 낱말) · <b>Ctrl+Alt+1~6</b> 글자색(빨·주·초·파·보·검) · <b>Ctrl+Alt+7·8·9·0</b> 형광펜 · <b>Ctrl+Alt+-</b> 형광펜 끄기 · <b>Ctrl+Shift+X</b> 취소선<br/> 고친 카드는 노란 테두리가 되고, 조건 상자의 [↩ 생성 상태로]로 되돌릴 수 있습니다.</div>}
   </div>;
+}
+
+/* 학습지 전체 글꼴 · 줄 간격 · 1쪽 맞춤 — 보기 설정과 A4 편집 화면이 함께 쓴다 */
+var GED_LH=[[1.4,'좁게'],[1.55,'조금 좁게'],[1.7,'보통'],[1.9,'넓게'],[2.2,'아주 넓게']];
+function GedPageCtl({cfg,setCfg}){
+  const box='flex items-center gap-1.5 text-xs font-bold text-gray-600 bg-gray-100 rounded-xl px-3 flex-none whitespace-nowrap';
+  const sel='gfctl bg-white rounded-lg px-1.5 text-xs font-bold text-gray-800';
+  const lh=+cfg.lh||1.7,font=cfg.font||'Jua';
+  return<>
+    <label className={box} style={{minHeight:'40px'}}>학습지 글꼴
+      <select className={sel} style={{minHeight:'32px'}} value={font} onChange={e=>setCfg({font:e.target.value})}>{GS.FONTS.map(([n,f])=><option key={f} value={f}>{n}</option>)}</select></label>
+    <label className={box} style={{minHeight:'40px'}}>줄 간격
+      <select className={sel} style={{minHeight:'32px'}} value={lh} onChange={e=>setCfg({lh:+e.target.value})}>{GED_LH.map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
+    <label className={box} style={{minHeight:'40px'}} title="개념·예제가 조금 넘치면 글자와 그림을 줄여 한 쪽에 넣습니다(최소 72%). 끄면 줄이지 않고 다음 쪽으로 이어집니다.">
+      <input type="checkbox" className="gfchk" checked={cfg.fit!==false} onChange={e=>setCfg({fit:e.target.checked})} style={{width:18,height:18,minHeight:0}}/>1쪽 맞춤</label>
+  </>;
 }
 
 /* 문제 카드 : 생성 HTML(또는 덮어쓴 HTML) + 조건 편집 패널 */
@@ -396,7 +461,8 @@ function GedProblemCard({rec,unit,no,edit,showCtrl,onParam,onRandom,onRemove,onR
   const isEx=rec.idx===0;
   return<div className={`card${isEx?' ex':''}${rec.override?' overridden':''}`}>
     <div ref={ref} className="pslot" contentEditable={edit} suppressContentEditableWarning={true}
-      onInput={e=>{GS.mdShortcut(e);onOverride(rec.key,GS.cleanHtml(e.currentTarget));}}
+      onInput={e=>{GS.mdShortcut(e);const h=GS.cleanHtml(e.currentTarget);GS.histInput(e.currentTarget,h);onOverride(rec.key,h);}}
+      onFocus={edit?e=>GS.histFocus(e.currentTarget):undefined}
       onKeyDown={edit?GS.editKey:undefined} onClick={edit?GS.mathClick:undefined} onPaste={edit?GS.plainPaste:undefined}
       dangerouslySetInnerHTML={{__html:html}}/>
     {showCtrl&&<div className="ctrl noprint">
@@ -421,8 +487,9 @@ function GedConceptCard({unit,blank,rev,edit,showCtrl,edited,saved,getHtml,onEdi
   const html=useMemo(()=>getHtml(unit.id),[unit.id,blank,rev]);
   useEffect(()=>{GS.renderTex(ref.current);},[html]);
   return<div className={`card concept${edited?' overridden':''}`}>
-    <div ref={ref} contentEditable={edit} suppressContentEditableWarning={true}
-      onInput={e=>{GS.mdShortcut(e);onEdit(GS.cleanHtml(e.currentTarget));}}
+    <div ref={ref} className="cslot" contentEditable={edit} suppressContentEditableWarning={true}
+      onInput={e=>{GS.mdShortcut(e);const h=GS.cleanHtml(e.currentTarget);GS.histInput(e.currentTarget,h);onEdit(h);}}
+      onFocus={edit?e=>GS.histFocus(e.currentTarget):undefined}
       onKeyDown={edit?GS.editKey:undefined} onClick={edit?GS.mathClick:undefined} onPaste={edit?GS.plainPaste:undefined}
       dangerouslySetInnerHTML={{__html:html}}/>
     {showCtrl&&<div className="ctrl noprint"><span className="tag">개념 설명</span>
@@ -431,6 +498,16 @@ function GedConceptCard({unit,blank,rev,edit,showCtrl,edited,saved,getHtml,onEdi
       {(edited||saved)&&<button onClick={onReset}>↩ 처음 설명으로</button>}</div>}
   </div>;
 }
+
+/* A4 편집 화면 : 화면 가득 띄우고 가운데에 종이를 둔다. 조건 상자는 인쇄에 없으므로 숨긴다 */
+var GED_A4_CSS=`
+.gfa4{position:fixed;left:0;top:0;right:0;bottom:0;z-index:60;background:#9aa5b5;display:flex;flex-direction:column}
+.gfctl{min-height:32px!important}.gfchk{min-height:0!important}
+.gfa4 .noprint button{min-height:34px!important}
+.gfa4 .gsheet .ctrl{display:none!important}
+.gfa4s{flex:1;min-height:0;overflow:auto;padding:8px 0 40vh}
+.gfa4h{margin:0 auto}
+`;
 
 /* ─────────────────────────────────────────────────────────────
    학습지 한 장 : 머리글(항상 보임) + 도구막대 + 미리보기(펼쳤을 때만)
@@ -443,7 +520,44 @@ function GedSheetView({sheet,seq,busy,ops}){
   useEffect(()=>{if(!collapsed&&ref.current)ref.current.querySelectorAll('.card.concept').forEach(el=>GS.renderTex(el));},[collapsed,problems,cfg.includeConcept,cfg.intro]);
 
   const setCfg=patch=>ops.setCfg(id,patch);
-  const cls=['gsheet',cfg.showAns?'':'noans',cfg.cols2?'cols2':'',cfg.format==='open'?'open':'',edit?'edit':''].filter(Boolean).join(' ');
+
+  /* ── A4 편집 화면 ──
+     미리보기를 다시 그리지 않고(편집 중인 글·커서가 그대로 남도록) 감싼 상자의 class 만 바꿔 화면 가득 띄운다.
+     쪽 나누기는 인쇄창과 같은 gedPageFit 을 쓰므로 여기서 보는 쪽 = 인쇄되는 쪽. */
+  const[a4,setA4]=useState(false);
+  const[pages,setPages]=useState(0);
+  const[zoom,setZoom]=useState(0);          // 0 = 화면 너비에 맞춤
+  const scRef=useRef(),holdRef=useRef(),fitT=useRef(0),compo=useRef(false),cfgRef=useRef(cfg);cfgRef.current=cfg;
+  const zRef=useRef(zoom);zRef.current=zoom;
+  const autoZ=()=>Math.min(1,((scRef.current&&scRef.current.clientWidth)||810)/810);
+  const layout=()=>{
+    const sh=ref.current,sc=scRef.current,h=holdRef.current;if(!sh||!sc||!h||!sh.classList.contains('a4'))return;
+    const z=zRef.current||autoZ(),top=sc.scrollTop;
+    sh.style.transform=z===1?'':`scale(${z})`;sh.style.transformOrigin='0 0';
+    let r;try{r=gedPageFit(sh,{fit:cfgRef.current.fit!==false},gedPageClean);}catch(e){gedPageClean(sh);sh.style.minHeight='';console.error(e);return;}
+    h.style.width=794*z+'px';h.style.height=sh.offsetHeight*z+'px';
+    sc.scrollTop=top;setPages(r.pages);
+  };
+  const later=ms=>{clearTimeout(fitT.current);fitT.current=setTimeout(()=>compo.current?later(300):layout(),ms);};   // 한글 조합 중에는 기다린다
+  useEffect(()=>{if(a4)later(60);},[a4,zoom,cfg,problems,edit,sheet.cRev]);
+  useEffect(()=>{
+    if(!a4)return;const sh=ref.current;
+    const inp=()=>later(350),cs=()=>{compo.current=true;},ce=()=>{compo.current=false;},rs=()=>later(100);
+    sh.addEventListener('input',inp);sh.addEventListener('compositionstart',cs);sh.addEventListener('compositionend',ce);
+    window.addEventListener('resize',rs);if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',rs);
+    const ov=document.body.style.overflow;document.body.style.overflow='hidden';
+    return()=>{
+      clearTimeout(fitT.current);compo.current=false;document.body.style.overflow=ov;
+      sh.removeEventListener('input',inp);sh.removeEventListener('compositionstart',cs);sh.removeEventListener('compositionend',ce);
+      window.removeEventListener('resize',rs);if(document.fonts&&document.fonts.removeEventListener)document.fonts.removeEventListener('loadingdone',rs);
+      gedPageClean(sh);sh.style.minHeight=sh.style.transform=sh.style.transformOrigin='';
+      if(holdRef.current)holdRef.current.style.width=holdRef.current.style.height='';
+    };
+  },[a4]);
+  const openA4=()=>{setA4(true);if(!edit)ops.setUI(id,{edit:true});};
+  const stepZ=d=>setZoom(Math.max(.4,Math.min(1.6,Math.round(((zoom||autoZ())+d)*10)/10)));
+
+  const cls=['gsheet',a4?'a4':'',cfg.showAns?'':'noans',cfg.cols2?'cols2':'',cfg.format==='open'?'open':'',edit?'edit':''].filter(Boolean).join(' ');
   const Btn=({on,children,...rest})=><button {...rest} className={`px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap ${on?'bg-indigo-600 text-white':'bg-gray-100 text-gray-700'}`} style={{minHeight:'40px'}}>{children}</button>;
 
   return<div id={'ged-sheet-'+id} className={`bg-white rounded-3xl shadow-sm border-2 ${collapsed?'border-gray-100':'border-indigo-200'} overflow-clip`}>
@@ -475,6 +589,7 @@ function GedSheetView({sheet,seq,busy,ops}){
       {/* ── 이 학습지의 보기 설정 ── */}
       <div className="flex flex-wrap gap-2 items-center">
         <Btn on={cfg.showAns} onClick={()=>setCfg({showAns:!cfg.showAns})}>🔑 {cfg.showAns?'정답 숨기기':'정답 보이기'}</Btn>
+        <button onClick={openA4} className="px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap bg-indigo-600 text-white" style={{minHeight:'40px'}}>📄 A4 쪽 모양으로 편집</button>
         <Btn on={edit} onClick={()=>ops.setUI(id,{edit:!edit})}>✏️ {edit?'글자 편집 끄기':'글자 편집'}</Btn>
         <Btn on={showCtrl} onClick={()=>ops.setUI(id,{showCtrl:!showCtrl})}>🎛 조건 상자</Btn>
         <Btn on={cfg.blankConcept} onClick={()=>setCfg({blankConcept:!cfg.blankConcept})}>✍️ 개념 빈칸</Btn>
@@ -482,6 +597,7 @@ function GedSheetView({sheet,seq,busy,ops}){
         <Btn on={cfg.format==='open'} onClick={()=>setCfg({format:cfg.format==='open'?'choice':'open'})}>{cfg.format==='open'?'서술형':'사지선다'}</Btn>
         <label className="flex items-center gap-2 text-xs font-bold text-gray-600 bg-gray-100 rounded-xl px-3" style={{minHeight:'40px'}}>전체 글자
           <input type="range" min="16" max="40" value={cfg.fs} onChange={e=>setCfg({fs:+e.target.value})} style={{width:90,minHeight:0}}/>{cfg.fs}px</label>
+        <GedPageCtl cfg={cfg} setCfg={setCfg}/>
       </div>
       {/* ── 학습지 전체에 한 번에 : 그림 모양 · 다시 섞기 · 비슷한 문항 떼기 ── */}
       <div className="flex flex-wrap gap-2 items-center mt-2 bg-indigo-50 rounded-2xl px-2 py-2">
@@ -503,10 +619,32 @@ function GedSheetView({sheet,seq,busy,ops}){
         <input value={cfg.title} onChange={e=>setCfg({title:e.target.value})} placeholder="학습지 제목" className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-bold outline-none focus:border-indigo-400" style={{minHeight:'42px'}}/>
         <input value={cfg.subtitle} onChange={e=>setCfg({subtitle:e.target.value})} placeholder="부제(선택)" className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-xs font-medium outline-none focus:border-indigo-400" style={{minHeight:'38px'}}/>
       </div>
-      {edit&&<GedFormatBar getRoot={()=>ref.current}/>}
+      <div className={a4?'gfa4':''}>
+      {a4&&<div className="noprint bg-gray-900 text-white px-2 py-1.5 flex items-center gap-2 flex-none">
+        <span className="text-sm font-black truncate min-w-0 flex-1">{cfg.title||'제목 없는 학습지'}</span>
+        <span className="text-xs font-bold flex-none whitespace-nowrap" aria-live="polite">{pages?`총 ${pages}쪽`:'쪽 계산 중'}</span>
+        <span className="flex items-center gap-1 flex-none">
+          {[['−',()=>stepZ(-.1),'화면 작게'],[Math.round((zoom||autoZ())*100)+'%',()=>setZoom(0),'화면 너비에 맞춤'],['＋',()=>stepZ(.1),'화면 크게']].map(([t,f,n])=>
+            <button key={n} onClick={f} title={n} aria-label={n} className="px-2 rounded-lg bg-white/20 text-xs font-bold" style={{minWidth:'34px'}}>{t}</button>)}</span>
+        <button onClick={()=>ops.openDoc(id,true)} className="px-3 rounded-lg bg-white text-gray-900 text-xs font-black flex-none">인쇄/PDF</button>
+        <button onClick={()=>setA4(false)} className="px-3 rounded-lg bg-indigo-500 text-xs font-black flex-none">닫기</button>
+      </div>}
+      {a4&&<div className="noprint bg-white px-2 pt-2 flex gap-1.5 items-center overflow-x-auto flex-none">
+        <GedPageCtl cfg={cfg} setCfg={setCfg}/>
+        {[['전체','fs',16,40,1,v=>v+'px',24],['문제','qs',.8,1.6,.05,v=>Math.round(v*100)+'%',1],['개념','cs',.7,1.6,.05,v=>Math.round(v*100)+'%',1],['숫자','ms',.8,2,.05,v=>Math.round(v*100)+'%',1]].map(([n,k,lo,hi,st,f,df])=>{
+          const v=cfg[k]||df,go=d=>setCfg({[k]:Math.round(Math.max(lo,Math.min(hi,v+d))*100)/100});
+          return<span key={k} className="flex items-center gap-1 text-xs font-bold text-gray-600 bg-gray-100 rounded-xl px-2 flex-none whitespace-nowrap" style={{minHeight:'40px'}}>{n} 글자
+            <button onClick={()=>go(-st)} aria-label={n+' 글자 작게'} className="bg-white rounded-lg text-gray-800" style={{width:30}}>−</button>
+            <span className="text-center text-indigo-700" style={{width:38}}>{f(v)}</span>
+            <button onClick={()=>go(st)} aria-label={n+' 글자 크게'} className="bg-white rounded-lg text-gray-800" style={{width:30}}>＋</button></span>;})}
+        <Btn on={cfg.cols2} onClick={()=>setCfg({cols2:!cfg.cols2})}>실전 2단</Btn>
+        <Btn on={cfg.showAns} onClick={()=>setCfg({showAns:!cfg.showAns})}>정답</Btn>
+      </div>}
+      {edit&&<GedFormatBar getRoot={()=>ref.current} compact={a4}/>}
 
       {/* ── 미리보기 ── */}
-      <div ref={ref} className={cls+' mt-3'} style={{'--fs':cfg.fs+'px','--qs':cfg.qs||1,'--ms':cfg.ms||1,'--cs':cfg.cs||1}}>
+      <div ref={scRef} className={a4?'gfa4s':''}><div ref={holdRef} className={a4?'gfa4h':''}>
+      <div ref={ref} className={cls+(a4?'':' mt-3')} style={{'--fs':cfg.fs+'px','--qs':cfg.qs||1,'--ms':cfg.ms||1,'--cs':cfg.cs||1,'--lh':cfg.lh||1.7,'--ff':cfg.font&&cfg.font!=='Jua'?GS.fontStack(cfg.font):undefined}}>
         <h1>{cfg.title||'고졸 검정고시 수학 · 만능 학습지'}</h1>
         {cfg.subtitle&&<p className="sub">{cfg.subtitle}</p>}
         <div className="namebox"><span>이름 : ______________</span><span>날짜 : ______ 월 ______ 일</span></div>
@@ -534,6 +672,8 @@ function GedSheetView({sheet,seq,busy,ops}){
             {qs.length>0&&<div className="qgrid">{qs.map(r=><GedProblemCard key={r.key} rec={r} unit={u} no={r.no} {...cardProps}/>)}</div>}
           </div>;})}
         {problems.length===0&&<p className="sub">문항이 모두 빠졌습니다. 이 학습지는 삭제하거나, 설정에서 새로 만들어 주세요.</p>}
+      </div>
+      </div></div>
       </div>
     </div>}
   </div>;
@@ -731,7 +871,7 @@ function GedWorksheetTab(){
   /* ---------- Firestore ---------- */
   const loadList=async()=>{try{const snap=await db.collection('gedSheets').orderBy('createdAt','desc').limit(40).get();
     const arr=[];snap.forEach(d=>{const x=d.data();arr.push({id:d.id,title:x.title,createdAt:x.createdAt,count:x.count,units:x.units});});setCloudList(arr);}catch(e){}};
-  useEffect(()=>{loadList();},[]);
+  useEffect(()=>{loadList();GS.loadFonts();},[]);
   const saveCloud=async(id)=>{
     const s=getSheet(id);if(!s)return;
     if(!s.problems.length){showToast('문항이 없는 학습지는 저장할 수 없습니다.');return;}
@@ -836,8 +976,8 @@ function GedWorksheetTab(){
   const Btn=({on,children,...rest})=><button {...rest} className={`px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap ${on?'bg-indigo-600 text-white':'bg-gray-100 text-gray-700'}`} style={{minHeight:'40px'}}>{children}</button>;
 
   return<div className="p-4 space-y-4 fade-in">
-    <style>{GS.SHEET_CSS}</style>
-    {toast&&<div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white px-5 py-3 rounded-2xl text-sm font-bold shadow-xl">{toast}</div>}
+    <style>{GS.SHEET_CSS+GED_A4_CSS}</style>
+    {toast&&<div className="fixed top-16 left-1/2 -translate-x-1/2 z-[70] bg-gray-900 text-white px-5 py-3 rounded-2xl text-sm font-bold shadow-xl">{toast}</div>}
 
     {/* ── 설정 패널 ── */}
     <div className="bg-white rounded-3xl p-4 shadow-sm border border-gray-100">

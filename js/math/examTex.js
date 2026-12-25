@@ -56,6 +56,9 @@ function _exRunTex(r){
   /* 단위 */
   s=s.replace(/\((cm|mm|km|mg|kg|g|m|L|mL)\)/g,'(\\mathrm{$1})');
   s=s.replace(_EX_UNIT,(m,d,u)=>`${d}\\,\\mathrm{${u.replace('²','^2')}}`);
+  /* 괄호·분수·글자 뒤 단위 : (4+a)cm² · (500x+100)g · acm — 곱한 글자(이탤릭)로 읽히지 않게. f(x)g(x) 의 g 는 건드리지 않는다 */
+  s=s.replace(/([)}])\s?(cm|km|mm|mg|kg|mL|g|L)(?![A-Za-z(])/g,'$1\\,\\mathrm{$2}');
+  s=s.replace(/(?<![A-Za-z\\])([a-z])(cm|km|mm|kg|mg)(?![A-Za-z])/g,'$1\\,\\mathrm{$2}');
   /* 삼각비 */
   s=s.replace(/\b(sin|cos|tan)\s*/g,'\\$1 ');
   /* 대문자 이름 : 길이(AB=…, =AB)는 윗줄, 나머지는 바로 선 글씨 */
