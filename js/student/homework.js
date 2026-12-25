@@ -22,7 +22,7 @@ function HomeworkSession({homework,userData,onUpdate,onDone}){
     if(selected===null)return;
     if(idx+1>=total&&finishingRef.current)return;
     const isOk=selected===q.answer;
-    const newRes=[...results,{qTxt:(q.q||q.topic||'').slice(0,40),qFull:q.q,choices:q.choices,answerIdx:q.answer,explanation:Array.isArray(q.sol)?q.sol.join('\n'):'',graph:q.graph,uAns:q.choices[selected],cAns:q.choices[q.answer],isOk,meta:{category:'exam5',type:q.topic||'숙제',diff:'기초'}}];
+    const newRes=[...results,{qTxt:(q.q||q.topic||'').slice(0,40),qFull:q.q,choices:q.choices,answerIdx:q.answer,explanation:Array.isArray(q.sol)?q.sol.join('\n'):'',graph:q.graph,uAns:q.choices[selected],cAns:q.choices[q.answer],isOk,meta:{category:'exam5',type:q.topic||'숙제',diff:'기초',area:q.meta?.type||null,level:q.meta?.level||null}}];
     setResults(newRes);
     const newCorrect=correctCount+(isOk?1:0);
     setCorrectCount(newCorrect);

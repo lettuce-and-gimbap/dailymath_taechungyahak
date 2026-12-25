@@ -157,46 +157,9 @@ function WorksheetTab(){
   // 모의고사 문제지 인쇄 (브라우저 프린트)
   const printExamSheet=(showAns,cols=1)=>{
     if(!examSheet)return;
-    const ORD=['①','②','③','④'];
-    let html=`<html><head><style>
-      body{font-family:'Noto Sans KR',sans-serif;padding:32px;color:#111;}
-      h1{text-align:center;font-size:22px;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:6px;}
-      .meta{text-align:center;font-size:12px;color:#666;margin-bottom:24px;}
-      .q-grid{display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:20px;align-items:start;}
-      .q-column{min-width:0;}
-      .q{min-width:0;overflow:visible;margin-bottom:22px;page-break-inside:avoid;break-inside:avoid;}
-      .q svg{display:block;max-width:100%!important;height:auto;margin:0 auto;}
-      .qnum{font-weight:900;color:#4338ca;margin-right:6px;}
-      .qtag{font-size:11px;background:#eef2ff;color:#4338ca;padding:2px 8px;border-radius:20px;margin-left:6px;font-weight:700;}
-      .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;margin-left:16px;}
-      .choice{font-size:13px;padding:4px 0;}
-      .ans{margin-top:6px;margin-left:16px;font-size:12px;color:#dc2626;font-weight:700;display:${showAns?'block':'none'};}
-      .exp{margin-top:6px;margin-left:16px;padding:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:11px;line-height:1.55;color:#78350f;display:${showAns?'block':'none'};}
-      @media print{body{padding:16px;} .q{margin-bottom:16px;page-break-inside:avoid;break-inside:avoid;}}
-    </style></head><body>
-    <h1>${examSheet.title}</h1>
-    <div class="meta">${examSheet.level||'고졸'} · 출제 방식: ${examSheet.mode} · 총 ${examSheet.questions.length}문항 · 2021~2026년 누적 기출 경향 반영 변형</div>
-    <div class="q-grid">`;
-    const split=cols===2?Math.ceil(examSheet.questions.length/2):examSheet.questions.length;
-    const indexedQuestions=examSheet.questions.map((q,i)=>({q,i}));
-    const qColumns=cols===2?[indexedQuestions.slice(0,split),indexedQuestions.slice(split)]:[indexedQuestions];
-    qColumns.forEach(column=>{
-      html+='<div class="q-column">';
-      column.forEach(({q,i})=>{
-      html+=`<div class="q">
-        <div><span class="qnum">${i+1}.</span>${q.q}<span class="qtag">${q.topic}</span></div>
-        ${examExtrasHTML(q)}
-        <div class="choices">${examChoiceItems(q).map((c,j)=>`<div class="choice">${ORD[j]} ${c}</div>`).join('')}</div>
-        <div class="ans">정답: ${ORD[q.answer]} ${q.choices[q.answer]}</div>
-        <div class="exp"><b>쉬운 해설:</b> ${easyExplanation(q)}</div>
-      </div>`;
-      });
-      html+='</div>';
-    });
-    html+=`</div></body></html>`;
-    const w=window.open('','_blank','width=800,height=900');
-    w.document.write(html);w.document.close();
-    setTimeout(()=>w.print(),400);
+    openExamPaper({title:examSheet.title,cols,showAns,ansToggle:true,
+      meta:`${examSheet.level||'고졸'} · 출제 방식: ${examSheet.mode} · 총 ${examSheet.questions.length}문항 · 2021~2026년 누적 기출 경향 반영 변형`,
+      items:examSheet.questions.map((q,i)=>({html:paperExamItem(q,i+1)}))});
   };
 
   // 모의고사 문제지 Firestore 저장
@@ -479,36 +442,9 @@ return src?<span className="text-[10px] text-blue-500 font-bold bg-blue-50 px-2 
   const exportWS=async(ws,isAns)=>{
       // 모의고사(mock) 타입은 브라우저 인쇄창 활용
       if(String(ws.wsType||'').startsWith('mock')){
-        const ORD=['①','②','③','④'];
-        let html=`<html><head><style>
-          body{font-family:'Noto Sans KR',sans-serif;padding:32px;color:#111;}
-          h1{text-align:center;font-size:22px;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:6px;}
-          .meta{text-align:center;font-size:12px;color:#666;margin-bottom:24px;}
-          .q{min-width:0;overflow:visible;margin-bottom:22px;page-break-inside:avoid;break-inside:avoid;}
-          .q svg{display:block;max-width:100%!important;height:auto;margin:0 auto;}
-          .qnum{font-weight:900;color:#4338ca;margin-right:6px;}
-          .qtag{font-size:11px;background:#eef2ff;color:#4338ca;padding:2px 8px;border-radius:20px;margin-left:6px;font-weight:700;}
-          .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;margin-left:16px;}
-          .choice{font-size:13px;padding:4px 0;}
-          .ans{margin-top:6px;margin-left:16px;font-size:12px;color:#dc2626;font-weight:700;display:${isAns?'block':'none'};}
-          .exp{margin-top:6px;margin-left:16px;padding:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:11px;line-height:1.55;color:#78350f;display:${isAns?'block':'none'};}
-          @media print{body{padding:16px;}.q{margin-bottom:16px;}}
-        </style></head><body>
-        <h1>${ws.title}</h1>
-        <div class="meta">${ws.level||'고졸'} · 출제 방식: ${ws.mode||'랜덤 혼합'} · 총 ${ws.questions.length}문항 · 검정고시 기출 변형</div>`;
-        ws.questions.forEach((q,i)=>{
-          html+=`<div class="q">
-            <div><span class="qnum">${i+1}.</span>${q.q}<span class="qtag">${q.topic}</span></div>
-            ${examExtrasHTML(q)}
-            <div class="choices">${examChoiceItems(q).map((c,j)=>`<div class="choice">${ORD[j]} ${c}</div>`).join('')}</div>
-            <div class="ans">정답: ${ORD[q.answer]} ${q.choices[q.answer]}</div>
-            <div class="exp"><b>쉬운 해설:</b> ${easyExplanation(q)}</div>
-          </div>`;
-        });
-        html+=`</body></html>`;
-        const w=window.open('','_blank','width=800,height=900');
-        w.document.write(html);w.document.close();
-        setTimeout(()=>w.print(),400);
+        openExamPaper({title:ws.title,cols:1,showAns:!!isAns,ansToggle:true,
+          meta:`${ws.level||'고졸'} · 출제 방식: ${ws.mode||'랜덤 혼합'} · 총 ${ws.questions.length}문항 · 검정고시 기출 변형`,
+          items:ws.questions.map((q,i)=>({html:paperExamItem(q,i+1)}))});
         return;
       }
       const renderArea=document.getElementById('pdf-render-area');const jsPDF=window.jspdf.jsPDF;
