@@ -174,6 +174,7 @@ function MockExamTab({userData,onUpdate}){
       return{
         qTxt:q.q.length>70?q.q.slice(0,70)+'…':q.q,
         qFull:q.q,
+        topic:q.topic||null,   // 선생님 화면의 세부 유형별 모아 보기 (teacher/learningData.js)
         choices:q.choices,
         answerIdx:q.answer,
         uAns:sel[i]!==undefined?q.choices[sel[i]]:'미입력',
