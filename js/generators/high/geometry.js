@@ -162,9 +162,10 @@ function gen_translation(){
 }
 
 // 3-7. 원의 방정식  (기출 Q13)
-// 기출 꼴 5가지 : 중심+반지름 · 한 축에 접함 · 직선과 원 · 원점을 지남 · 두 축에 동시에 접함
+// 기출 꼴 6가지 : 중심+반지름 · 한 축에 접함 · 직선과 원(한 점에서 만남) · 원점을 지남 · 두 축에 동시에 접함 · 직선과 원(만나지 않음)
 function gen_circle_eq_mock(){
-  const t=pick([1,2,3,4,5]);
+  const t=pick([1,2,3,4,5,6]);
+  if(t===6)return gen_circle_line_apart();
   if(t===4)return gen_circle_through_origin();
   if(t===5)return gen_circle_both_axes();
   if(t===1){ // 중심+반지름
@@ -233,22 +234,37 @@ function gen_circle_both_axes(){
     ]};
 }
 
-// 3-8. 직선과 원의 관계  (기출 Q11/Q13: 2024~2025~)
+// 3-8. 직선과 원의 관계 : 한 점에서 만날 때  (기출 Q13: 2026-1·2회)
 function gen_circle_line_rel(){
-  // 기출 13번 대조(2021~2026): 직선과 원은 '한 점에서 만날 때'(2026-1·2026-2)만 나왔다 → '만나지 않을 때' 문제는 뺐다
   const r=pick([2,3,4,5]);
   // 2026년 1회는 y=a, 2회는 x=a로 출제되어 두 방향을 모두 연습한다.
   const lineType=pick(['h','v']),axisName=lineType==='v'?'x':'y',position=lineType==='v'?'오른쪽':'위쪽';
   const correct=String(r);
   const{choices,answer}=makeChoices(correct,[r-1,r+1,r+2].filter(w=>w!==r&&w>0).map(String));
-  return{topic:'직선과 원',q:`자연수 a에 대하여 직선 ${axisName}=a와 원 x²+y²=${r*r}이 한 점에서 만날 때, a의 값은?`,choices,answer,
+  return{topic:'직선과 원',q:`자연수 a에 대하여 직선 ${axisName}=a와 원 x²+y²=${r*r}${r===4?'이':'가'} 한 점에서 만날 때, a의 값은?`,choices,answer,
     graph:{type:'circle_line',h:0,k:0,r,lineType,lineVal:r},
     meta:{category:'geometry',type:'도형과 기하',diff:'기초'},
     sol:[
-      `원 x²+y²=${r*r}의 중심은 원점(0,0)이고, 우변 ${r*r}은 반지름의 제곱(${r}×${r})이므로 반지름은 ${r}입니다.`,
+      `원 x²+y²=${r*r}의 중심은 원점(0,0)이고, 반지름의 제곱이 ${r*r}(=${r}×${r})이므로 반지름은 ${r}입니다.`,
       `직선 ${axisName}=a가 원과 한 점에서 만난다 = 접한다 → 원점에서 ${position}으로 반지름 ${r}칸을 간 원의 가장자리에 직선이 닿습니다.`,
       `따라서 |a| = ${r}`,
       `a는 자연수이므로 a = ${r}입니다.`
+    ]};
+}
+
+// 3-8-1. 직선과 원이 만나지 않을 때  (기출 Q12: 2025-1회) — 그림의 직선은 원에서 한 칸 떨어져 있고 이름표(x=a)만 쓴다
+function gen_circle_line_apart(){
+  const r=pick([2,3,4,5]);
+  const lineType=pick(['h','v']),axisName=lineType==='v'?'x':'y',position=lineType==='v'?'오른쪽':'위쪽';
+  const{choices,answer}=makeChoices(String(r+1),[r-1,r,r+2].map(String));
+  return{topic:'직선과 원(만나지 않음)',q:`직선 ${axisName}=a와 원 x²+y²=${r*r}${r===4?'이':'가'} 만나지 않을 때, 자연수 a의 최솟값은?`,choices,answer,
+    graph:{type:'circle_line',h:0,k:0,r,lineType,lineVal:r+1},
+    meta:{category:'geometry',type:'도형과 기하',diff:'기초'},
+    sol:[
+      `원 x²+y²=${r*r}의 중심은 원점(0,0)이고, 반지름의 제곱이 ${r*r}(=${r}×${r})이므로 반지름은 ${r}입니다.`,
+      `a=${r}이면 직선이 원의 가장자리에 닿아 한 점에서 만납니다.`,
+      `만나지 않으려면 직선이 반지름 ${r}칸보다 더 ${position}에 있어야 하므로 a > ${r}`,
+      `a는 자연수이므로 ${r}보다 큰 가장 작은 수는 ${r+1}입니다.`
     ]};
 }
 
@@ -369,7 +385,7 @@ function genMockGeometry(){
     [gen_two_point_dist,4],[gen_internal_1d,2],[gen_internal_2d,4],
     [gen_line_eq,4],[gen_parallel_perp_line,5],[gen_translation,3],
     [()=>({...genDistanceQ(),meta:{category:'geometry',type:'도형과 기하',diff:'기하'}}),2],
-    [gen_circle_eq_mock,5],[gen_circle_line_rel,2],[gen_symmetry_pt,5],
+    [gen_circle_eq_mock,5],[gen_circle_line_rel,2],[gen_circle_line_apart,1],[gen_symmetry_pt,5],
     [gen_circle_diameter_pts,3],[gen_circle_sym_move,2],[gen_origin_line_dist,2]
   ];
   return weightedGen(gens.map(([f,w])=>[()=>{try{return f();}catch(e){return gen_line_eq();}},w]));

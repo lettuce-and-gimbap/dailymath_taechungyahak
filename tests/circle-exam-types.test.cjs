@@ -38,8 +38,22 @@ for(const [kind,gen,src] of [['origin',ctx.gen_circle_through_origin,['2021년�
   }
   assert(srcs.size===src.length);console.log(`${kind}: ${N}회 정상, 서로 다른 문제 ${seen.size}가지`);
 }
+/* 직선과 원이 만나지 않을 때 (2025-1회 12번) */
+{
+  const seen=new Set();
+  for(let i=0;i<N;i++){
+    const q=ctx.gen_circle_line_apart(),[,ax,r2]=q.q.match(/^직선 ([xy])=a와 원 x²\+y²=(\d+)[이가] 만나지 않을 때, 자연수 a의 최솟값은\?$/),r=Math.sqrt(+r2);
+    const v=q.choices.map(Number);assert(Number.isInteger(r)&&v.length===4&&new Set(v).size===4&&v.every(n=>Number.isInteger(n)&&n>0),q.q);
+    assert(v[q.answer]===r+1&&Math.min(...v.filter(n=>n>r))===r+1,'정답 '+q.q);
+    assert(q.graph.lineType===(ax==='x'?'v':'h')&&q.graph.lineVal>r&&!/NaN|undefined|√/.test(q.sol.join('')),q.q);
+    const nums=[...ctx.examFigSVG(q).matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m=>m[1]).filter(t=>/^\s*[−-]?\d+\s*$/.test(t));
+    assert(!nums.includes(String(r+1)),'그림에 답이 보임');
+    const s=ctx.getExamSource(q);assert(s.startsWith('2025년도 제1회')&&s.includes('12번'),'출처 '+s);seen.add(q.q);
+  }
+  assert(seen.size===8);console.log(`apart: ${N}회 정상, 서로 다른 문제 ${seen.size}가지`);
+}
 const topics=new Set();for(let i=0;i<500;i++)topics.add(ctx.gen_circle_eq_mock().topic);
-for(const t of ['원의 방정식','원의 방정식(원점을 지남)','원의 방정식(두 축에 접함)','직선과 원'])assert(topics.has(t),'모의고사 갈래 누락 '+t);
+for(const t of ['원의 방정식','원의 방정식(원점을 지남)','원의 방정식(두 축에 접함)','직선과 원','직선과 원(만나지 않음)'])assert(topics.has(t),'모의고사 갈래 누락 '+t);
 
 const u=ctx.GED_UNITS.find(x=>x.id==='u13'),kinds=u.fields[0].sel,grids=u.fields.find(f=>f.k==='grid').sel;
 const cnt={};
