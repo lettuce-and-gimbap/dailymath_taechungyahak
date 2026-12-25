@@ -26,7 +26,7 @@ var MOCK_SUBTYPES_HIGH={
     ['다항식의 사칙연산',gen_poly_arith],['항등식',gen_poly_identity],['나머지정리',gen_poly_remainder],['나누어떨어지는 조건',gen_poly_divisible],['인수분해',gen_poly_factor],['조립제법',gen_poly_synthetic]
   ],
   '방정식과 부등식':[
-    ['복소수의 계산',gen_complex_calc],['켤레복소수',gen_complex_conjugate],['중근 조건',gen_quad_double_root],['근과 계수의 관계',gen_quad_vieta],['근으로 이차방정식 만들기',gen_from_roots],['삼차·사차방정식의 근',gen_cubic_quartic_root],['이차함수의 최댓값·최솟값',gen_quad_extremum],['연립방정식',gen_system_eq],['이차부등식',gen_quad_ineq],['연립부등식',gen_system_ineq],['절댓값 부등식과 수직선',gen_abs_ineq]
+    ['복소수의 계산',gen_complex_calc],['켤레복소수',gen_complex_conjugate],['중근 조건',gen_quad_double_root],['서로 다른 두 실근 조건',gen_quad_two_roots],['근과 계수의 관계',gen_quad_vieta],['근으로 이차방정식 만들기',gen_from_roots],['삼차·사차방정식의 근',gen_cubic_quartic_root],['이차함수의 최댓값·최솟값',gen_quad_extremum],['연립방정식',gen_system_eq],['이차부등식',gen_quad_ineq],['연립부등식',gen_system_ineq],['절댓값 부등식과 수직선',gen_abs_ineq]
   ],
   '도형과 기하':[
     ['두 점 사이의 거리',gen_two_point_dist],['수직선의 내분점',gen_internal_1d],['좌표평면의 내분점',gen_internal_2d],['직선의 방정식',gen_line_eq],['평행·수직인 직선',gen_parallel_perp_line],['좌표의 평행이동',gen_translation],['원의 방정식',gen_circle_eq_mock],['원과 직선의 접함',gen_circle_line_rel],['대칭이동',gen_symmetry_pt],['두 점을 지름으로 하는 원',gen_circle_diameter_pts],['원과 점의 대칭이동',gen_circle_sym_move],['원점과 직선 사이의 거리',gen_origin_line_dist]
@@ -35,7 +35,7 @@ var MOCK_SUBTYPES_HIGH={
     ['집합의 원소',gen_set_elements],['집합의 연산과 원소 개수',gen_set_count],['합집합·교집합 개수',gen_set_union_inter_sum],['같은 집합이 되는 조건',gen_set_equal_const],['진리집합',gen_truth_set],['명제와 역·대우',gen_proposition],['필요조건·충분조건',gen_nec_suff],['합성함수',gen_composite_func],['역함수',gen_inverse_func],['유리함수의 점근선',gen_rational_asymptote],['무리함수의 평행이동',gen_radical_translate]
   ],
   '확률과 통계':[
-    ['순열',()=>genMockProbStat(0)],['조합',()=>genMockProbStat(1)],['기본 확률',()=>genMockProbStat(2)],['여사건의 확률',()=>genMockProbStat(3)],['곱의 법칙',()=>genMockProbStat(4)],['합의 법칙',()=>genMockProbStat(5)]
+    ['순열',()=>genMockProbStat(0)],['조합',()=>genMockProbStat(1)],['이어지는 길 (곱의 법칙)',()=>genMockProbStat(2)],['두 수의 합 (합의 법칙)',()=>genMockProbStat(3)]
   ]
 };
 

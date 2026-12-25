@@ -427,66 +427,70 @@ function replaySearch(gens,pred,opt){
 
 /* ===== 기출 출처 매핑 (2021~2026년) ===== */
 // 각 유형이 실제 기출에 등장한 연도·회차·문항번호 — 배열로 저장, getExamSource가 랜덤 선택
-// 2021-2회 · 2022-1회 · 2026-2회는 문제지를 직접 대조해 채웠다.
-// 아직 대조하지 않은 회차: 2021-1, 2022-2 (문제지는 야학 폴더 "수학반 검정고시 문제유형 모음/고졸"에 있음)
+// 2026-12-25 : 2021-1~2023-2회 공개 문제지와 2025-1~2026-2회 공개 풀이를 문항 번호별로 대조해 다시 채웠다 (원 제외).
+// 2024-1·2회는 원문을 읽지 못해, 예전 표에서 그 번호의 유형이 하나로 정해져 있던 것만 남겼다. 2023-2회 6·8·10번도 확인하지 못해 뺐다.
+// 확인하지 못한 회차는 추정으로 채우지 않는다 — 학생에게 'OO년 기출 변형'으로 그대로 보이기 때문이다.
 // 형식: [{y:연도, s:회차, q:문항번호}, ...]
 var _q=function(y,s,q){return{y,s,q};};
 
 var HIGH_Q_SPECIFIC={
-  '다항식 사칙연산':[_q(2023,1,1),_q(2023,2,1),_q(2024,1,1),_q(2024,2,1),_q(2025,1,1),_q(2025,2,1),_q(2026,1,1),_q(2021,2,1),_q(2022,1,1),_q(2026,2,1)],
-  '항등식':[_q(2023,1,2),_q(2023,2,2),_q(2024,1,2),_q(2024,2,2),_q(2025,1,2),_q(2025,2,2),_q(2026,1,2),_q(2021,2,2),_q(2022,1,2),_q(2026,2,2)],
-  '나머지 정리':[_q(2023,1,3),_q(2023,2,3),_q(2024,1,3),_q(2025,2,3),_q(2026,1,3)],
-  '나누어떨어지는 조건':[_q(2023,2,3),_q(2024,2,3),_q(2025,1,3),_q(2025,2,3),_q(2021,2,3)],
-  '조립제법':[_q(2023,1,3),_q(2024,2,3),_q(2025,1,3),_q(2026,1,3),_q(2022,1,3),_q(2026,2,3)],
-  '인수분해':[_q(2023,1,4),_q(2023,2,4),_q(2024,1,4),_q(2024,2,4),_q(2025,1,4),_q(2025,2,4),_q(2026,1,4),_q(2021,2,4),_q(2022,1,4),_q(2026,2,4)],
-  '복소수':[_q(2023,1,5),_q(2023,2,5),_q(2024,1,5),_q(2024,2,5),_q(2025,1,5),_q(2025,2,5),_q(2026,1,5),_q(2021,2,5),_q(2022,1,5)],
-  '켤레복소수':[_q(2023,1,5),_q(2023,2,5),_q(2024,1,5),_q(2024,2,5),_q(2025,1,5),_q(2025,2,5),_q(2026,1,5),_q(2026,2,5)],
-  '이차방정식 중근':[_q(2023,1,5),_q(2023,2,6),_q(2024,1,6),_q(2025,1,5),_q(2026,1,6),_q(2026,2,6)],
-  '이차방정식 근과 계수':[_q(2023,1,6),_q(2023,2,6),_q(2024,1,6),_q(2024,2,6),_q(2025,1,6),_q(2025,2,6),_q(2026,1,6),_q(2021,2,6),_q(2022,1,6)],
-  '두 근→이차방정식':[_q(2023,2,6),_q(2024,2,7),_q(2025,1,7),_q(2025,2,6),_q(2026,1,7)],
-  '이차함수 최댓/최솟값':[_q(2023,1,7),_q(2023,2,7),_q(2024,1,7),_q(2024,2,7),_q(2025,1,7),_q(2025,2,7),_q(2026,1,7),_q(2021,2,7),_q(2022,1,7),_q(2026,2,7)],
-  '삼차방정식 한 근':[_q(2023,2,8),_q(2024,2,8),_q(2025,1,8),_q(2025,2,8),_q(2026,1,8),_q(2021,2,8),_q(2022,1,8)],
-  '사차방정식 한 근':[_q(2023,1,8),_q(2023,2,8),_q(2024,1,8),_q(2026,2,8)],
-  '연립방정식':[_q(2023,1,9),_q(2023,2,9),_q(2024,1,9),_q(2024,2,9),_q(2025,1,9),_q(2025,2,9),_q(2026,1,9),_q(2022,1,9)],
-  '연립부등식':[_q(2023,1,9),_q(2023,2,9),_q(2024,2,9),_q(2025,1,9),_q(2025,2,9),_q(2026,1,9),_q(2021,2,9)],
-  '이차부등식':[_q(2023,1,10),_q(2023,2,10),_q(2024,1,10),_q(2024,2,10),_q(2025,1,10),_q(2025,2,10),_q(2026,1,10),_q(2022,1,10),_q(2026,2,9)],
-  '절댓값 부등식':[_q(2023,2,10),_q(2024,2,10),_q(2025,1,10),_q(2025,2,10),_q(2021,2,10)],
-  '두 점 거리':[_q(2023,1,11),_q(2023,2,11),_q(2024,1,11),_q(2024,2,11),_q(2025,1,11),_q(2025,2,11),_q(2026,1,11),_q(2021,2,11),_q(2026,2,10)],
+  '다항식 사칙연산':[_q(2021,1,1),_q(2021,2,1),_q(2022,1,1),_q(2022,2,1),_q(2023,1,1),_q(2023,2,1),_q(2024,1,1),_q(2024,2,1),_q(2025,2,1),_q(2026,1,1),_q(2026,2,1)],
+  '항등식':[_q(2021,1,2),_q(2021,2,2),_q(2022,1,2),_q(2022,2,2),_q(2023,1,2),_q(2023,2,2),_q(2024,1,2),_q(2024,2,2),_q(2025,2,2),_q(2026,1,2),_q(2026,2,2),_q(2025,1,1)],
+  '나머지 정리':[_q(2021,1,3),_q(2022,2,3),_q(2023,1,3),_q(2023,2,3),_q(2024,1,3),_q(2025,2,3),_q(2026,1,3)],
+  '나누어떨어지는 조건':[_q(2021,2,3),_q(2025,1,2)],
+  '조립제법':[_q(2022,1,3),_q(2026,2,3)],
+  '인수분해':[_q(2021,1,4),_q(2021,2,4),_q(2022,1,4),_q(2022,2,4),_q(2023,1,4),_q(2023,2,4),_q(2024,1,4),_q(2024,2,4),_q(2025,2,4),_q(2026,1,4),_q(2026,2,4),_q(2025,1,3)],
+  '복소수':[_q(2021,1,5),_q(2021,2,5),_q(2022,1,5)],
+  '켤레복소수':[_q(2022,2,5),_q(2023,1,5),_q(2023,2,5),_q(2025,2,5),_q(2026,1,5),_q(2026,2,5),_q(2025,1,4)],
+  '이차방정식 중근':[_q(2026,1,6),_q(2026,2,6)],
+  '이차방정식 판별식':[_q(2025,1,5)],
+  '이차방정식 근과 계수':[_q(2021,1,6),_q(2021,2,6),_q(2022,1,6),_q(2022,2,6),_q(2024,2,6),_q(2025,2,6)],
+  '두 근→이차방정식':[_q(2023,1,6),_q(2026,1,7)],
+  '이차함수 최댓/최솟값':[_q(2021,1,7),_q(2021,2,7),_q(2022,1,7),_q(2022,2,7),_q(2023,1,7),_q(2023,2,7),_q(2024,1,7),_q(2024,2,7),_q(2025,1,7),_q(2025,2,7),_q(2026,2,7),_q(2026,1,8)],
+  '삼차방정식 한 근':[_q(2021,1,8),_q(2021,2,8),_q(2022,1,8),_q(2022,2,8),_q(2024,2,8),_q(2026,1,9)],
+  '사차방정식 한 근':[_q(2023,1,8),_q(2024,1,8),_q(2026,2,8)],
+  '연립방정식':[_q(2022,1,9),_q(2022,2,9),_q(2023,1,9),_q(2023,2,9),_q(2024,1,9),_q(2025,1,8),_q(2025,2,8)],
+  '연립부등식':[_q(2021,1,9),_q(2021,2,9),_q(2026,1,10)],
+  '이차부등식':[_q(2022,1,10),_q(2023,1,10),_q(2024,1,10),_q(2025,1,9),_q(2026,2,9)],
+  '절댓값 부등식':[_q(2021,1,10),_q(2021,2,10),_q(2022,2,10),_q(2025,2,9)],
+  '두 점 거리':[_q(2021,1,11),_q(2021,2,11),_q(2026,2,10)],
   // 2026-10-03 문제지 대조로 바로잡음 : 2025-1·2026-1회는 좌표평면형, 2025-2회는 10번, 2024-2회는 9번, 2022-1회에는 내분점 문항이 없다
   '내분점(수직선)':[_q(2023,1,11),_q(2024,1,11),_q(2025,2,10),_q(2026,2,11)],
   '내분점(좌표평면)':[_q(2023,2,11),_q(2024,2,9),_q(2025,1,10),_q(2026,1,11)],
   '직선과 원':[_q(2024,2,11),_q(2026,1,13),_q(2026,2,13)],
-  '원점→직선 거리':[_q(2025,1,12),_q(2026,1,12),_q(2026,2,12)],
-  '직선 방정식':[_q(2023,1,12),_q(2023,2,12),_q(2024,1,12),_q(2024,2,12),_q(2025,1,12),_q(2025,2,12),_q(2026,1,12)],
-  '평행 직선':[_q(2023,2,12),_q(2024,1,12),_q(2025,1,12),_q(2025,2,12),_q(2021,2,12),_q(2022,1,12)],
-  '수직 직선':[_q(2023,1,12),_q(2024,2,12),_q(2025,1,12)],
+  '원점→직선 거리':[_q(2025,1,11),_q(2026,1,12),_q(2026,2,12)],
+  '직선 방정식':[_q(2023,1,12)],
+  '평행 직선':[_q(2021,2,12),_q(2022,1,12),_q(2024,1,12)],
+  '수직 직선':[_q(2021,1,12),_q(2022,2,12),_q(2023,2,12),_q(2024,2,12),_q(2025,2,11)],
   '원의 방정식':[_q(2021,1,13),_q(2022,1,13),_q(2022,2,13),_q(2023,1,13),_q(2023,2,13),_q(2024,1,13)],
   '원의 방정식(지름)':[_q(2021,2,13)],
   '원의 대칭이동':[_q(2025,1,13)],
-  '평행이동':[_q(2023,1,14),_q(2023,2,14),_q(2024,1,14),_q(2024,2,14),_q(2025,1,14),_q(2025,2,14),_q(2026,1,14),_q(2026,2,14)],
-  '대칭이동':[_q(2023,1,14),_q(2023,2,14),_q(2024,1,14),_q(2024,2,14),_q(2025,1,14),_q(2025,2,14),_q(2026,1,14),_q(2021,2,14),_q(2022,1,14)],
-  '집합 원소연산':[_q(2023,1,15),_q(2023,2,15),_q(2024,1,15),_q(2025,1,15),_q(2025,2,15),_q(2021,2,15),_q(2022,1,15)],
-  '집합 개수':[_q(2023,2,15),_q(2024,2,15),_q(2025,2,15),_q(2026,1,15),_q(2026,2,15)],
-  '합집합+교집합 개수':[_q(2024,1,14),_q(2024,1,15),_q(2025,1,15)],
-  '집합 상수 구하기':[_q(2023,1,15),_q(2023,2,15),_q(2024,2,15),_q(2025,1,15),_q(2026,1,15)],
-  '진리집합':[_q(2023,2,16),_q(2024,1,16),_q(2024,2,16),_q(2025,1,16)],
-  '명제의 역':[_q(2023,1,16),_q(2023,2,16),_q(2024,1,16),_q(2024,2,16),_q(2025,1,16),_q(2025,2,16),_q(2026,1,16),_q(2021,2,16),_q(2022,1,16)],
-  '명제의 대우':[_q(2023,1,16),_q(2023,2,16),_q(2024,1,16),_q(2024,2,16),_q(2025,1,16),_q(2025,2,16),_q(2026,1,16)],
-  '충분조건':[_q(2023,2,16),_q(2024,1,16),_q(2025,2,16),_q(2026,1,16)],
-  '필요조건':[_q(2024,2,16),_q(2025,2,16),_q(2026,1,16)],
-  '필요충분조건':[_q(2024,2,16),_q(2025,2,16),_q(2026,1,16)],
-  '합성함수':[_q(2023,1,17),_q(2024,1,17),_q(2021,2,17),_q(2026,2,17)],
-  '역함수':[_q(2023,2,17),_q(2025,1,17),_q(2025,2,17),_q(2026,1,17),_q(2022,1,17)],
+  '평행이동':[_q(2021,1,14),_q(2022,2,14),_q(2026,2,14)],
+  '대칭이동':[_q(2021,2,14),_q(2022,1,14),_q(2023,1,14),_q(2023,2,14),_q(2026,1,14),_q(2025,2,13)],
+  '집합 원소연산':[_q(2022,1,15),_q(2023,2,15),_q(2026,1,15)],
+  '집합 개수':[_q(2021,1,15),_q(2021,2,15),_q(2022,2,15),_q(2026,2,15)],
+  '합집합+교집합 개수':[_q(2025,1,14)],
+  '집합 상수 구하기':[_q(2023,1,15)],
+  '진리집합':[_q(2023,2,16)],
+  '명제의 역':[_q(2021,2,16),_q(2022,1,16),_q(2025,2,16)],
+  '명제의 대우':[_q(2021,1,16),_q(2022,2,16),_q(2023,1,16)],
+  '충분조건':[_q(2025,1,15),_q(2025,2,15)],
+  '필요조건':[_q(2025,1,15),_q(2025,2,15)],
+  '필요충분조건':[_q(2026,1,16)],
+  '합성함수':[_q(2021,1,17),_q(2021,2,17),_q(2023,1,17),_q(2024,1,17),_q(2026,2,17),_q(2025,1,16)],
+  '역함수':[_q(2022,1,17),_q(2022,2,17),_q(2023,2,17),_q(2025,1,17),_q(2025,2,17),_q(2026,1,17)],
   '역함수(공식)':[_q(2024,2,17)],
-  '유리함수 점근선':[_q(2023,1,18),_q(2024,2,18),_q(2026,1,18),_q(2021,2,18)],
-  '유리함수 평행이동':[_q(2024,1,18),_q(2024,2,18),_q(2025,1,18),_q(2025,2,18)],
-  '무리함수 평행이동':[_q(2023,2,18),_q(2025,2,18),_q(2022,1,18),_q(2026,2,18)],
-  '무리함수 상수':[_q(2023,1,18),_q(2023,2,18),_q(2024,1,18),_q(2025,1,18),_q(2026,1,18)],
-  '순열':[_q(2023,1,19),_q(2023,2,19),_q(2024,1,19),_q(2024,2,19),_q(2025,1,19),_q(2025,2,19),_q(2026,1,19),_q(2021,2,19),_q(2022,1,19),_q(2026,2,19)],
-  '조합':[_q(2023,1,20),_q(2023,2,20),_q(2024,1,20),_q(2024,2,20),_q(2025,1,20),_q(2025,2,20),_q(2026,1,20),_q(2021,2,20),_q(2022,1,20),_q(2026,2,20)],
+  '유리함수 점근선':[_q(2021,2,18),_q(2026,1,18)],
+  '유리함수 평행이동':[_q(2022,2,18),_q(2023,1,18),_q(2025,1,18)],
+  '무리함수 평행이동':[_q(2022,1,18),_q(2023,2,18),_q(2025,2,18),_q(2026,2,18)],
+  '무리함수 상수':[_q(2021,1,18)],
+  '순열':[_q(2021,1,19),_q(2021,2,19),_q(2022,1,19),_q(2022,2,19),_q(2023,1,19),_q(2024,1,19),_q(2024,2,19),_q(2025,2,19),_q(2026,1,19),_q(2026,2,19)],
+  '경우의 수(길)':[_q(2023,2,19)],
+  '경우의 수(합의 법칙)':[_q(2025,1,19)],
+  '조합':[_q(2021,1,20),_q(2021,2,20),_q(2022,1,20),_q(2022,2,20),_q(2023,1,20),_q(2023,2,20),_q(2024,1,20),_q(2024,2,20),_q(2025,1,20),_q(2025,2,20),_q(2026,1,20),_q(2026,2,20)],
   '명제 고르기':[_q(2026,2,16)],
   '조립제법(몫)':[_q(2022,1,3)],
-  '중점':[_q(2022,1,11)],
+  '중점':[_q(2022,1,11),_q(2022,2,11)],
 };
 
 var MID_Q_SPECIFIC={
@@ -4274,7 +4278,24 @@ function genQuadraticQ(){
   return{topic:'이차함수 최솟값',q:`y = (x−1)²+2 에서  −1 ≤ x ≤ 3 일 때, 최솟값은?`,choices:['2','3','6','11'],answer:0,graph:{type:'quadratic',p:1,q:2,a:1,ds:-1,de:3}};
 }
 
-function genDistanceQ(){
+/* 고졸 기출의 거리 문제(2025-1·2026-1·2026-2회)는 모두 '원점과 직선 사이의 거리'이고 계수가 3·4 라 √ 가 남지 않는다.
+   아무 점에서 재는 옛 문제는 예전 기록을 다시 그릴 때(any=true)만 쓴다 */
+function genDistanceQ(any){
+  if(any!==true){
+    const[la,lb0]=pick([[3,4],[4,3]]),lb=lb0*pick([1,1,-1]);
+    const n=pick([5,10,15,20,5,10,15,20,6,8,9,12]),lc=n*pick([1,-1]);
+    const f=v=>v%5===0?String(v/5):`${v}/5`,correct=f(n);
+    const{choices,answer}=makeChoices(correct,(n%5===0?[n+5,n>5?n-5:n+10,n>5?n+10:n+15]:[n+1,n-1,n+2]).map(f));
+    const lineStr=_pl([[la,'x'],[lb,'y'],[lc,'']]),p=v=>v<0?`(${v})`:String(v);
+    return{topic:'점과 직선 거리',q:`원점과 직선 ${lineStr} = 0 사이의 거리는?`,
+      qTex:`원점과 직선 $${lineStr.replace(/−/g,'-')}=0$ 사이의 거리는?`,choices,answer,graph:{type:'distance',ptX:0,ptY:0,la,lb,lc},
+      sol:[
+        `원점과 직선 ax+by+c=0 사이의 거리 = |c| ÷ √(a²+b²)`,
+        `a=${la}, b=${lb}, c=${lc} 이므로 위쪽은 |${lc}| = ${n}`,
+        `아래쪽은 √(${p(la)}²+${p(lb)}²) = √(${la*la}+${lb*lb}) = √25 = 5`,
+        `거리 = ${n} ÷ 5 = ${correct}`
+      ]};
+  }
   for(let t=0;t<60;t++){
     const la=pick([-3,-2,-1,1,2,3]),lb=pick([-4,-3,-2,-1,1,2,3,4]);
     const x0=randInt(-3,3),y0=randInt(-3,3),lc=randInt(-6,6);
@@ -4358,10 +4379,12 @@ function genCircleQ(only){
 
 var SYM_LIST=[{k:'x축',fn:(x,y)=>[x,-y]},{k:'y축',fn:(x,y)=>[-x,y]},{k:'원점',fn:(x,y)=>[-x,-y]},{k:'y=x',fn:(x,y)=>[y,x]},{k:'y=-x',fn:(x,y)=>[-y,-x]}];
 
-function genSymmetryQ(){
-  const px=pick([-4,-3,-2,-1,1,2,3,4]),py=pick([-4,-3,-2,-1,1,2,3,4]),sym=pick(SYM_LIST);
+/* 고졸 기출 14번에 나온 대칭은 x축·y축·원점·직선 y=x 뿐이다. y=−x 는 예전 기록을 다시 그릴 때(all=true)만 쓴다 */
+function genSymmetryQ(all){
+  const LIST=all===true?SYM_LIST:SYM_LIST.filter(s=>s.k!=='y=-x');
+  const px=pick([-4,-3,-2,-1,1,2,3,4]),py=pick([-4,-3,-2,-1,1,2,3,4]),sym=pick(LIST);
   const[rx,ry]=sym.fn(px,py);const correct=`(${rx}, ${ry})`;
-  const wrongs=[...SYM_LIST.filter(s=>s.k!==sym.k).map(s=>{const[wx,wy]=s.fn(px,py);return`(${wx}, ${wy})`}),`(${rx+1}, ${ry})`,`(${rx}, ${ry+1})`].filter(w=>w!==correct);
+  const wrongs=[...LIST.filter(s=>s.k!==sym.k).map(s=>{const[wx,wy]=s.fn(px,py);return`(${wx}, ${wy})`}),`(${rx+1}, ${ry})`,`(${rx}, ${ry+1})`].filter(w=>w!==correct);
   const{choices,answer}=makeChoices(correct,wrongs);
   const symT=sym.k==='x축'?'$x$축':sym.k==='y축'?'$y$축':sym.k==='원점'?'원점':sym.k==='y=x'?'직선 $y=x$':'직선 $y=-x$';
   return{topic:'대칭이동',q:`점 (${px}, ${py})를 ${sym.k}에 대하여 대칭이동한 점은?`,
@@ -4369,6 +4392,8 @@ function genSymmetryQ(){
 }
 
 var GEO_GENS=[genRadicalQ,genRationalQ,genQuadraticQ,genDistanceQ,genCircleQ,genSymmetryQ];
+/* 선생님 화면에서 예전 기록을 찾을 때만 : 지금은 내지 않는 문제까지 포함 */
+var GEO_REPLAY_GENS=[...GEO_GENS,()=>genSymmetryQ(true),()=>genDistanceQ(true)];
 
 
 // ========== js\generators\high\polynomial.js ==========
@@ -4530,16 +4555,16 @@ function genMockPoly(){
 function gen_complex_calc(){
   const t=pick([1,3]);
   if(t===1){ // (x−a)+yi=p+qi 꼴 → x,y 값
-    const a=randInt(1,4),y0=randInt(1,5),p=randInt(1,5),q=randInt(1,5);
+    const a=randInt(1,4),p=randInt(1,5),q=randInt(1,5);
     const x0=p+a;
     const ask=pick(['x','y','x+y']);
     const ans=ask==='x'?x0:ask==='y'?q:x0+q;
     const{choices,answer}=makeChoices(String(ans),[ans+1,ans-1,ans+2].filter(w=>w!==ans).map(String));
-    return{topic:'복소수',q:`등식 (x−${a})+${y0}i=${p}+${q}i를 만족하는 실수 x, y의 값은? (단, i=√−1)`,choices,answer,meta:{category:'eq',type:'방정식과 부등식',diff:'기초'},
+    return{topic:'복소수',q:`등식 (x−${a})+yi=${p}+${q===1?'':q}i를 만족시키는 두 실수 x, y에 대하여 ${ask}의 값은? (단, i=√−1)`,choices,answer,meta:{category:'eq',type:'방정식과 부등식',diff:'기초'},
       sol:[
         `복소수 등식: 실수부끼리, 허수부끼리 같아야 합니다.`,
         `실수부: x−${a} = ${p} → x = ${p}+${a} = ${x0}`,
-        `허수부: ${y0} = ${q} (이미 주어진 조건으로 y=${q})`,
+        `허수부: y = ${q}`,
         ask==='x'?`문제에서 x를 묻고 있으므로 정답은 ${x0}입니다.`:ask==='y'?`문제에서 y를 묻고 있으므로 정답은 ${q}입니다.`:`x+y = ${x0}+${q} = ${ans}입니다.`
       ]};
   }
@@ -4605,6 +4630,19 @@ function gen_quad_double_root(){
       `D = a²−4×${b0} = 0 → a² = ${4*b0} → a = ±${ans}, 양수이므로 a = ${ans}`,
       `검산: x²${aS}+${b0} = ${halfS}² = 0 → x = ${-a0/2} (중근)`,
       `따라서 a = ${ans}입니다.`
+    ]};
+}
+
+// 2-3-1. 서로 다른 두 실근 → 가장 작은 자연수 a  (기출 Q5: 2025-1회)
+function gen_quad_two_roots(){
+  const k=randInt(1,6),c=k*k,ans=2*k+1;
+  const{choices,answer}=makeChoices(String(ans),[2*k,ans+1,2*k-1].map(String));
+  return{topic:'이차방정식 판별식',q:`이차방정식 x²+ax+${c}=0이 서로 다른 두 실근을 가질 때, 상수 a의 값이 될 수 있는 가장 작은 자연수는?`,choices,answer,meta:{category:'eq',type:'방정식과 부등식',diff:'기초'},
+    sol:[
+      `서로 다른 두 실근을 가지려면 판별식 D = a²−4c > 0 이어야 합니다.`,
+      `a²−4×${c} > 0 → a² > ${4*c}`,
+      `a는 자연수이고 ${2*k}×${2*k} = ${4*c}이므로 a > ${2*k}`,
+      `따라서 가장 작은 자연수 a는 ${ans}입니다.`
     ]};
 }
 
@@ -4801,41 +4839,25 @@ function gen_system_ineq(){
 
 // 2-11. 절댓값 부등식 수직선 → a  (기출 Q10 패턴B)
 function gen_abs_ineq(){
-  const t=pick([1,2]);
-  if(t===1){ // |x−c|≤r → c−r ≤ x ≤ c+r, 수직선에서 왼쪽 끝 a를 구함
-    const c=randInt(-1,3),r=randInt(1,4);
-    const lo=c-r,hi=c+r;
-    const cStr=c===0?'|x|':c>0?`|x−${c}|`:`|x+${-c}|`;
-    const cStr2=c===0?'x':c>0?`x−${c}`:`x+${-c}`;
-    const{choices,answer}=makeChoices(String(lo),[lo-1,lo+1,lo-2,hi].filter(w=>w!==lo).slice(0,3).map(String));
-    return{topic:'절댓값 부등식',q:`부등식 ${cStr}≤${r}의 해를 수직선 위에 나타내면 그림과 같다. 상수 a의 값은?`,choices,answer,
-      graph:{type:'abs_numline',lo,hi,ge:false},meta:{category:'ineq',type:'방정식과 부등식',diff:'기초'},
-      sol:[
-        `절댓값 부등식 |f(x)|≤r은 −r ≤ f(x) ≤ r으로 바꿉니다.`,
-        `${cStr} ≤ ${r} → −${r} ≤ ${cStr2} ≤ ${r}`,
-        c===0?`−${r} ≤ x ≤ ${r}`:`각 변에 ${c}를 더하면: ${lo} ≤ x ≤ ${hi}`,
-        `수직선에서 왼쪽 끝이 a이므로 a = ${lo}입니다.`
-      ]};
-  }
-  // |x−c|≥r → x≤c−r 또는 x≥c+r, 수직선에서 왼쪽 경계 a를 구함
-  const c=randInt(0,2),r=randInt(2,4);
+  /* 기출(2021-1·2021-2·2022-2·2025-2)은 모두 '≤' 꼴이라 '≥' 꼴은 내지 않는다 */
+  const c=randInt(-1,3),r=randInt(1,4);
   const lo=c-r,hi=c+r;
   const cStr=c===0?'|x|':c>0?`|x−${c}|`:`|x+${-c}|`;
   const cStr2=c===0?'x':c>0?`x−${c}`:`x+${-c}`;
-  const{choices,answer}=makeChoices(String(lo),[lo-1,lo+1,hi,lo-2].filter(w=>w!==lo).slice(0,3).map(String));
-  return{topic:'절댓값 부등식',q:`부등식 ${cStr}≥${r}의 해를 수직선 위에 나타내면 그림과 같다. 상수 a의 값은?`,choices,answer,
-    graph:{type:'abs_numline',lo,hi,ge:true},meta:{category:'ineq',type:'방정식과 부등식',diff:'기초'},
+  const{choices,answer}=makeChoices(String(lo),[lo-1,lo+1,lo-2,hi].filter(w=>w!==lo).slice(0,3).map(String));
+  return{topic:'절댓값 부등식',q:`부등식 ${cStr}≤${r}의 해를 수직선 위에 나타내면 그림과 같다. 상수 a의 값은?`,choices,answer,
+    graph:{type:'abs_numline',lo,hi,ge:false},meta:{category:'ineq',type:'방정식과 부등식',diff:'기초'},
     sol:[
-      `절댓값 부등식 |f(x)|≥r은 f(x)≤−r 또는 f(x)≥r으로 바꿉니다.`,
-      `${cStr} ≥ ${r} → ${cStr2} ≤ −${r} 또는 ${cStr2} ≥ ${r}`,
-      c===0?`x ≤ −${r} 또는 x ≥ ${r}`:`각 변에 ${c}를 더하면: x ≤ ${lo} 또는 x ≥ ${hi}`,
-      `수직선에서 왼쪽 경계가 a이므로 a = ${lo}입니다.`
+      `절댓값 부등식 |f(x)|≤r은 −r ≤ f(x) ≤ r으로 바꿉니다.`,
+      `${cStr} ≤ ${r} → −${r} ≤ ${cStr2} ≤ ${r}`,
+      c===0?`−${r} ≤ x ≤ ${r}`:`각 변에 ${c}를 더하면: ${lo} ≤ x ≤ ${hi}`,
+      `수직선에서 왼쪽 끝이 a이므로 a = ${lo}입니다.`
     ]};
 }
 
 // 방정식·부등식 디스패처
 function genMockEqInequal(){
-  return weightedGen([[gen_complex_calc,3],[gen_complex_conjugate,4],[gen_quad_double_root,1],
+  return weightedGen([[gen_complex_calc,3],[gen_complex_conjugate,4],[gen_quad_double_root,2],[gen_quad_two_roots,1],
     [gen_quad_vieta,5],[gen_from_roots,3],[gen_cubic_quartic_root,4],
     [gen_quad_extremum,5],[gen_system_eq,4],[gen_quad_ineq,3],
     [gen_system_ineq,4],[gen_abs_ineq,4]]);
@@ -5136,28 +5158,21 @@ meta:{category:'geometry',type:'도형과 기하',diff:'기하'},
 
 // 3-12. 원점과 직선 사이의 거리  (기출 Q11/Q12: 2025-1, 2026-1회)
 function gen_origin_line_dist(){
-  const CASES=[
-    {a:3,b:4,c:-12,dist:'12/5'},{a:3,b:4,c:15,dist:'3'},
-    {a:3,b:4,c:-5,dist:'1'},{a:3,b:4,c:-20,dist:'4'},
-    {a:5,b:12,c:-13,dist:'1'},{a:1,b:1,c:-2,dist:'√2'},
-    {a:3,b:4,c:-25,dist:'5'},{a:5,b:12,c:-26,dist:'2'},
-    {a:3,b:4,c:10,dist:'2'},{a:4,b:3,c:-12,dist:'12/5'},
-    {a:5,b:12,c:-60,dist:'12/13'},{a:3,b:4,c:-30,dist:'6'},
-    {a:1,b:2,c:-5,dist:'√5'},{a:2,b:1,c:-4,dist:'4/√5'},
-  ];
-  const item=pick(CASES);
-  const{a,b,c,dist}=item;
+  /* 기출처럼 계수는 3·4 또는 5·12 (√ 가 자연수로 풀리는 짝) — 답은 자연수이거나 분모가 5 인 분수 */
+  const[a,b,h]=pick([[3,4,5],[4,3,5],[3,4,5],[4,3,5],[5,12,13]]);
+  const n=h===13?13*randInt(1,3):Math.random()<0.75?5*randInt(1,6):pick([6,8,9,12]);
+  const c=n*pick([-1,-1,1]),dist=n%h===0?String(n/h):`${n}/${h}`;
   const cStr=c>=0?`+${c}`:String(c);
   const lineStr=_pl([[a,'x'],[b,'y'],[c,'']]);   // 계수 1이 "1x" 로 찍히지 않게
-  // 같은 dist값이 여러 케이스에 있을 수 있으므로 완전히 다른 값만 오답으로
-  const wrongs=[...new Set(CASES.filter(x=>x.dist!==dist).map(x=>x.dist))].slice(0,3);
+  const fr=v=>v%h===0?String(v/h):`${v}/${h}`;
+  const wrongs=(n%h===0?[n+h,n>h?n-h:n+2*h,n+3*h]:[n+1,n-1,n+2]).map(fr);
   const{choices,answer}=makeChoices(dist,wrongs);
   return{topic:'원점→직선 거리',q:`원점과 직선 ${lineStr}=0 사이의 거리는?`,choices,answer,meta:{category:'geometry',type:'도형과 기하',diff:'기초'},
     sol:[
       `점 (x₀,y₀)에서 직선 Ax+By+C=0까지의 거리 = |Ax₀+By₀+C|÷√(A²+B²)`,
       `원점 (0,0)을 대입: 거리 = |${a}×0+${b}×0${cStr}|÷√(${a}²+${b}²)`,
       `= |${c}|÷√${a*a+b*b} = ${Math.abs(c)}÷√${a*a+b*b}`,
-      `= ${dist}입니다.`
+      `= ${Math.abs(c)}÷${h} = ${dist}입니다.`
     ]};
 }
 
@@ -5173,9 +5188,8 @@ function genMockGeometry(){
   const gens=[
     [gen_two_point_dist,4],[gen_internal_1d,2],[gen_internal_2d,4],
     [gen_line_eq,4],[gen_parallel_perp_line,5],[gen_translation,3],
-    [()=>({...genDistanceQ(),meta:{category:'geometry',type:'도형과 기하',diff:'기하'}}),2],
     [gen_circle_eq_mock,5],[gen_circle_line_rel,2],[gen_symmetry_pt,5],
-    [gen_circle_diameter_pts,3],[gen_circle_sym_move,2],[gen_origin_line_dist,2]
+    [gen_circle_diameter_pts,3],[gen_circle_sym_move,2],[gen_origin_line_dist,4]
   ];
   return weightedGen(gens.map(([f,w])=>[()=>{try{return f();}catch(e){return gen_line_eq();}},w]));
 }
@@ -5473,13 +5487,12 @@ function gen_rational_asymptote(){
     const aV=pick([2,3,4,-2,-3]),bV=pick([3,4,-1,-2]);
     const ans=aV;
     const{choices,answer}=makeChoices(String(ans),[ans+1,ans-1,bV].filter(w=>w!==ans).slice(0,3).map(String));
-    const pStr=aV>0?`x−${aV}`:`x+${-aV}`;
     const bStr=bV>=0?`+${bV}`:String(bV);
-    return{topic:'유리함수 점근선',q:`유리함수 y=1/(${pStr})${bStr}의 그래프의 점근선이 x=${aV}, y=${bV}일 때, 상수 a의 값은?`,choices,answer,meta:{category:'func',type:'집합과 함수',diff:'기초'},
+    return{topic:'유리함수 점근선',q:`유리함수 y=1/(x−a)${bStr}의 그래프의 점근선이 두 직선 x=${aV}, y=${bV}일 때, 상수 a의 값은?`,choices,answer,meta:{category:'func',type:'집합과 함수',diff:'기초'},
       graph:{type:'rational',k:1,p:aV,q:bV},
       sol:[
         `세로 점근선 x=a는 분모(x−a)를 0으로 만드는 x값입니다.`,
-        `분모가 ${pStr}이므로 ${pStr}=0, 즉 x=${aV}에서 점근선이 생깁니다.`,
+        `주어진 세로 점근선이 x=${aV}이므로 x=a와 비교합니다.`,
         `따라서 a=${aV}입니다.`
       ]};
   }
@@ -5571,18 +5584,17 @@ function genPracticePropositionQuestion(){return genPracticeGEDUnitQuestion('u16
 // === js/generators/high/probStat.js ===
 /* --------------------------------------------------------------------
    고졸 ⑤ 확률과 통계
-   순열 · 조합 · 기본확률 · 여사건 · 곱의법칙 · 합의법칙
+   순열 · 조합 · 이어지는 길(곱의 법칙) · 두 수의 합(합의 법칙)
    -------------------------------------------------------------------- */
 
 /* ════════════════════════════════════════════════
-   ⑤ 확률과 통계 영역 — 6가지 유형 균등 출제
-   순열·조합·기본확률·여사건·곱의법칙·합의법칙
+   ⑤ 경우의 수 — 기출 19·20번에 나온 4가지 꼴만 (2026-12-25 대조)
+   확률·여사건은 고졸 기출에 한 번도 없어 뺐다. 곱의 법칙은 2023-2회 '길', 합의 법칙은 2025-1회 '합이 배수' 꼴로만 낸다.
    ════════════════════════════════════════════════ */
 function genMockProbStat(requestedType){
-  function gcd(a,b){return b===0?a:gcd(b,a%b);}
-  function frac(n,d){const g=gcd(Math.abs(n),Math.abs(d));return g===d?String(n/g):`${n/g}/${d/g}`;}
 
-  const TYPE=Number.isInteger(requestedType)&&requestedType>=0&&requestedType<6?requestedType:Math.floor(Math.random()*6);
+  /* 12회분에서 19번은 거의 순열, 20번은 모두 조합이라 두 유형을 주로 낸다 */
+  const TYPE=Number.isInteger(requestedType)&&requestedType>=0&&requestedType<4?requestedType:pick([0,0,0,0,1,1,1,1,1,2,3]);
 
   // ── 0 순열 ──
   if(TYPE===0){
@@ -5644,109 +5656,31 @@ function genMockProbStat(requestedType){
       sol:[`조합 C(n,r): n개 중 r개를 순서 없이 선택하는 경우의 수입니다.`,`C(${n},${r}) = (${cNum.join('×')}) ÷ (${cDen.join('×')}) = ${cnr}`,`(순서가 달라도 같은 선택이므로, 순열값을 r!로 나눕니다.)`]};
   }
 
-  // ── 2 기본 확률 ──
+  // ── 2 경우의 수 — 이어지는 길 (곱의 법칙, 기출 2023-2회 19번) ──
   if(TYPE===2){
-    const cases=[
-      {w:2,r:3,total:5,wLabel:'흰',rLabel:'빨간',obj:'공'},
-      {w:3,r:2,total:5,wLabel:'파란',rLabel:'빨간',obj:'공'},
-      {w:1,r:4,total:5,wLabel:'흰',rLabel:'검은',obj:'공'},
-      {w:2,r:4,total:6,wLabel:'흰',rLabel:'빨간',obj:'바둑돌'},
-      {w:4,r:2,total:6,wLabel:'흰',rLabel:'검은',obj:'바둑돌'},
-      {w:3,r:7,total:10,wLabel:'파란',rLabel:'빨간',obj:'카드'},
-      {w:4,r:6,total:10,wLabel:'흰',rLabel:'검은',obj:'공'},
-      {w:2,r:8,total:10,wLabel:'빨간',rLabel:'파란',obj:'공'},
+    const routes=[
+      ['등산로의 입구','쉼터','전망대'],['집','시장','야학'],['학교','도서관','공원'],['버스 정류장','우체국','은행'],
+      ['공원 입구','연못','정자'],['마을 회관','다리','약수터'],['기차역','호텔','바닷가'],['산 아래 주차장','절','산꼭대기'],
     ];
-    const c=pick(cases);
-    const ans=frac(c.w,c.total);
-    const poolFracs=shuffle(['1/2','1/3','2/3','1/4','3/4','2/5','3/5','1/5','4/5','1/6','5/6','3/10','7/10']);
-    const wrongs=[...new Set(poolFracs.filter(f=>f!==ans))].slice(0,3);
-    const{choices,answer}=makeChoices(ans,wrongs);
-    const ga=/[공돌]$/.test(c.obj)?'이':'가';            // 공이 · 바둑돌이 · 카드가
-    const qCtxs=[
-      `주머니에 ${c.wLabel} ${c.obj} ${c.w}개, ${c.rLabel} ${c.obj} ${c.r}개가 들어 있다. 이 주머니에서 ${c.obj} 한 개를 꺼낼 때, ${c.wLabel} ${c.obj}${ga} 나올 확률은?`,
-      `상자 안에 ${c.wLabel} ${c.obj} ${c.w}개와 ${c.rLabel} ${c.obj} ${c.r}개가 있다. 임의로 한 개를 꺼낼 때 ${c.wLabel} ${c.obj}일 확률은?`,
-      `야학 바자회 뽑기 상자에 ${c.wLabel} ${c.obj} ${c.w}개와 ${c.rLabel} ${c.obj} ${c.r}개가 들어 있다. 한 개를 뽑을 때 ${c.wLabel} ${c.obj}${ga} 나올 확률은?`,
-    ];
-    return{topic:'확률',q:pick(qCtxs),choices,answer,graph:{type:'ballbag',colors:[c.w,c.r],box:true},meta:{category:'stat',type:'확률과 통계',diff:'기초'},
-      sol:[`확률 = (사건이 일어나는 경우의 수) ÷ (전체 경우의 수)`,`P(${c.wLabel} ${c.obj}) = ${c.w} ÷ ${c.total} = ${ans}`]};
+    const[A,B,C]=dealPick('ps_road_place',routes),[a,b]=dealPick('ps_road_ab',[[2,3],[3,2],[2,4],[4,2],[3,3],[3,4],[4,3],[2,5],[5,2]]);
+    const ans=a*b;
+    const{choices,answer}=makeChoices(String(ans),[...new Set([a+b,ans+1,ans-1,ans+2])].filter(v=>v!==ans).slice(0,3).map(String));
+    return{topic:'경우의 수(길)',q:`그림과 같이 ${A}에서 ${B}까지 가는 길은 ${a}가지, ${B}에서 ${C}까지 가는 길은 ${b}가지가 있다. ${A}에서 ${B}${_josa(B,'을','를')} 거쳐 ${C}까지 길을 따라 가는 경우의 수는?`,choices,answer,
+      graph:{type:'route',places:[A,B,C],ways:[a,b]},meta:{category:'stat',type:'확률과 통계',diff:'기초'},
+      sol:[`앞길 하나를 고를 때마다 뒷길을 ${b}가지씩 고를 수 있습니다.`,`이어서 일어나는 일의 경우의 수는 곱합니다 (곱의 법칙).`,`${a} × ${b} = ${ans}`]};
   }
 
-  // ── 3 여사건 확률 ──
-  if(TYPE===3){
-    const cases=[
-      {total:6,fav:3,eventLabel:'짝수',compLabel:'짝수가 아닌 수',obj:'주사위를 한 번 던질 때',ans:'1/2',favAns:'1/2'},
-      {total:6,fav:2,eventLabel:'3의 배수',compLabel:'3의 배수가 아닌 수',obj:'주사위를 한 번 던질 때',ans:'2/3',favAns:'1/3'},
-      {total:6,fav:1,eventLabel:'6',compLabel:'6이 아닌 수',obj:'주사위를 한 번 던질 때',ans:'5/6',favAns:'1/6'},
-      {total:5,fav:2,eventLabel:'흰 공',compLabel:'흰 공이 아닌 공',obj:'흰 공 2개, 빨간 공 3개인 주머니에서 한 개를 꺼낼 때',ans:'3/5',favAns:'2/5'},
-      {total:5,fav:1,eventLabel:'빨간 공',compLabel:'빨간 공이 아닌 공',obj:'빨간 공 1개, 파란 공 4개인 주머니에서 한 개를 꺼낼 때',ans:'4/5',favAns:'1/5'},
-      {total:10,fav:3,eventLabel:'3의 배수',compLabel:'3의 배수가 아닌 수',obj:'1부터 10까지 쓰인 카드 중 한 장을 뽑을 때',ans:'7/10',favAns:'3/10'},
-    ];
-    const c=pick(cases);
-    const poolFracs=['1/2','1/3','2/3','1/4','3/4','1/5','4/5','2/5','3/5','1/6','5/6','3/10','7/10'];
-    const wrongs=[...new Set(poolFracs.filter(f=>f!==c.ans&&f!==c.favAns))].slice(0,3);
-    const{choices,answer}=makeChoices(c.ans,wrongs);
-    const qCtxs=[
-      `${c.obj}, ${c.compLabel}가 나올 확률은?`,
-      `${c.obj}, ${c.eventLabel}가 나오지 않을 확률은?`,
-    ];
-    return{topic:'여사건',q:pick(qCtxs),choices,answer,graph:/주사위/.test(c.obj)?{type:'dice',n:1}:{type:'ballbag',n:c.total,box:true},meta:{category:'stat',type:'확률과 통계',diff:'기초'},
-      sol:[`여사건의 확률: P(A가 아닌 경우) = 1 - P(A)`,`P(${c.eventLabel}) = ${c.favAns}`,`P(${c.compLabel}) = 1 - ${c.favAns} = ${c.ans}`]};
-  }
-
-  // ── 4 경우의 수 — 곱의 법칙 ──
-  if(TYPE===4){
-    const multCases=[
-      {a:3,b:2,ans:6,aLabel:'셔츠 3가지',bLabel:'바지 2가지'},
-      {a:4,b:2,ans:8,aLabel:'상의 4가지',bLabel:'하의 2가지'},
-      {a:2,b:5,ans:10,aLabel:'모자 2가지',bLabel:'가방 5가지'},
-      {a:3,b:4,ans:12,aLabel:'음료 3가지',bLabel:'빵 4가지'},
-      {a:4,b:3,ans:12,aLabel:'색연필 4가지',bLabel:'스케치북 3가지'},
-      {a:5,b:2,ans:10,aLabel:'책 5권',bLabel:'읽는 순서 2가지'},
-      {a:3,b:3,ans:9,aLabel:'앞면 3가지',bLabel:'뒷면 3가지'},
-      {a:2,b:4,ans:8,aLabel:'경로 A 2가지',bLabel:'경로 B 4가지'},
-      {a:3,b:4,ans:12,aLabel:'국 3가지',bLabel:'반찬 4가지'},
-      {a:4,b:3,ans:12,aLabel:'김밥 4종류',bLabel:'음료 3종류'},
-      {a:2,b:3,ans:6,aLabel:'우산 2개',bLabel:'장화 3켤레'},
-      {a:5,b:3,ans:15,aLabel:'편지지 5종류',bLabel:'봉투 3종류'},
-      {a:3,b:5,ans:15,aLabel:'운동화 3켤레',bLabel:'양말 5켤레'},
-      {a:4,b:4,ans:16,aLabel:'케이크 맛 4가지',bLabel:'초 모양 4가지'},
-    ];
-    const multCtxs=[
-      c=>`${c.aLabel}와 ${c.bLabel}가 있다. 각각 하나씩 고르는 경우의 수는?`,
-      c=>`${c.aLabel}와 ${c.bLabel}가 있을 때, 각각 하나를 선택하는 방법의 수는?`,
-      c=>`${c.aLabel}와 ${c.bLabel}가 있다. 한 가지씩 선택하는 모든 경우의 수는?`,
-    ];
-    const c=dealPick('ps_mult_case',multCases);
-    const poolNums=shuffle([c.a+c.b,c.ans+1,c.ans-1,c.ans+2,c.ans+3,c.a*(c.b+1)]).filter(v=>v>0&&v!==c.ans);
-    const wrongs=[...new Set(poolNums)].slice(0,3).map(String);
-    const{choices,answer}=makeChoices(String(c.ans),wrongs);
-    return{topic:'경우의 수(곱)',q:dealPick('ps_mult_ctx',multCtxs)(c),choices,answer,graph:{type:'menu',groups:[[c.aLabel,Array.from({length:c.a},(_,i)=>String(i+1))],[c.bLabel,Array.from({length:c.b},(_,i)=>String(i+1))]]},meta:{category:'stat',type:'확률과 통계',diff:'기초'},
-      sol:[`곱의 법칙: 두 사건이 동시에 일어날 경우의 수 = (첫 번째 경우의 수) × (두 번째 경우의 수)`,`${c.a} × ${c.b} = ${c.ans}`]};
-  }
-
-  // ── 5 경우의 수 — 합의 법칙 ──
-  const sumCases=[
-    {a:3,b:2,ans:5,aLabel:'버스 3가지 노선',bLabel:'지하철 2가지 노선',desc:'집에서 학교까지'},
-    {a:4,b:3,ans:7,aLabel:'A 방법 4가지',bLabel:'B 방법 3가지',desc:'목적지에 가는'},
-    {a:2,b:5,ans:7,aLabel:'택시 2가지 경로',bLabel:'버스 5가지 경로',desc:'역에서 시장까지'},
-    {a:5,b:4,ans:9,aLabel:'연필 5자루',bLabel:'볼펜 4자루',desc:'필기구를 한 자루 고르는'},
-    {a:3,b:6,ans:9,aLabel:'한식 3가지',bLabel:'양식 6가지',desc:'식당에서 메뉴를 하나 고르는'},
-    {a:4,b:5,ans:9,aLabel:'소설책 4권',bLabel:'만화책 5권',desc:'책 한 권을 고르는'},
-    {a:3,b:4,ans:7,aLabel:'시내버스 3개 노선',bLabel:'마을버스 4개 노선',desc:'야학에서 집까지 가는'},
-    {a:5,b:3,ans:8,aLabel:'영화 5편',bLabel:'연극 3편',desc:'주말에 하나를 보러 가는'},
-    {a:2,b:6,ans:8,aLabel:'따뜻한 음료 2가지',bLabel:'차가운 음료 6가지',desc:'음료 한 잔을 고르는'},
-    {a:4,b:4,ans:8,aLabel:'수학 문제집 4권',bLabel:'국어 문제집 4권',desc:'문제집 한 권을 고르는'},
-  ];
-  const sumCtxs=[
-    c=>`${c.desc} 방법으로 ${c.aLabel}과 ${c.bLabel}이 있다. 이 중 한 가지를 선택하는 경우의 수는?`,
-    c=>`${c.aLabel}과 ${c.bLabel}이 있을 때, 이 중 하나를 선택하는 방법의 수는? (중복 없음)`,
-  ];
-  const c=dealPick('ps_sum_case',sumCases);
-  const poolNums=shuffle([c.a*c.b,c.ans+1,c.ans-1,c.ans+2]).filter(v=>v>0&&v!==c.ans);
-  const wrongs=[...new Set(poolNums)].slice(0,3).map(String);
-  const{choices,answer}=makeChoices(String(c.ans),wrongs);
-  return{topic:'경우의 수(합)',q:dealPick('ps_sum_ctx',sumCtxs)(c),choices,answer,graph:{type:'menu',groups:[[c.aLabel,Array.from({length:c.a},(_,i)=>String(i+1))],[c.bLabel,Array.from({length:c.b},(_,i)=>String(i+1))]]},meta:{category:'stat',type:'확률과 통계',diff:'기초'},
-    sol:[`합의 법칙: 두 사건 중 하나가 일어나는 경우의 수 = (첫 번째 경우의 수) + (두 번째 경우의 수)`,`${c.a} + ${c.b} = ${c.ans}`]};
+  // ── 3 경우의 수 — 두 수의 합이 배수 (합의 법칙, 기출 2025-1회 19번) ──
+  const[n1,n2,m]=dealPick('ps_sum_mult',[[3,4,3],[4,4,3],[4,5,3],[3,5,4],[4,4,4],[4,5,4],[5,5,4],[4,5,5],[5,5,5],[3,6,3]]);
+  const rows=[];
+  for(let t=m;t<=n1+n2;t+=m){const ps=[];for(let i=1;i<=n1;i++)if(t-i>=1&&t-i<=n2)ps.push(`(${i}, ${t-i})`);if(ps.length)rows.push([t,ps]);}
+  const ans=rows.reduce((v,r)=>v+r[1].length,0);
+  const{choices,answer}=makeChoices(String(ans),[ans+1,ans-1,ans+2].filter(v=>v>0).map(String));
+  const nums=n=>Array.from({length:n},(_,i)=>String(i+1));
+  return{topic:'경우의 수(합의 법칙)',q:`상자 A에는 1부터 ${n1}까지, 상자 B에는 1부터 ${n2}까지의 자연수가 하나씩 적힌 카드가 들어 있다. 두 상자에서 카드를 한 장씩 꺼낼 때, 두 수의 합이 ${m}의 배수가 되는 경우의 수는?`,choices,answer,
+    graph:{type:'menu',groups:[['상자 A',nums(n1)],['상자 B',nums(n2)]]},meta:{category:'stat',type:'확률과 통계',diff:'기초'},
+    sol:[`두 수의 합이 될 수 있는 ${m}의 배수는 ${rows.map(r=>r[0]).join(', ')}입니다.`,...rows.map(r=>`합이 ${r[0]} : ${r[1].join(', ')} → ${r[1].length}가지`),
+      `동시에 일어나지 않으므로 더합니다 (합의 법칙) : ${rows.map(r=>r[1].length).join(' + ')} = ${ans}`]};
 }
 
 
@@ -8686,8 +8620,9 @@ function GED_NECSUFF_POOL(){
       {k:'k',label:'중근용 k (c=k²)',min:1,max:5},{k:'sg',label:'x항 부호',sel:['+','−']},{k:'r',label:'대입용 근 r',min:1,max:3},{k:'a',label:'대입용 a',min:-4,max:4},
       {k:'r1',label:'[근과 계수] 근 1',min:-5,max:5},{k:'r2',label:'[근과 계수] 근 2',min:-5,max:5}],
     def:{kind:'중근',k:2,sg:'+',r:1,a:3,r1:-1,r2:5},
+    /* '한 근 대입'은 이차방정식 기출로 확인되지 않아 랜덤에서는 내지 않는다 (직접 고르면 가능) */
     rand(){let a=rnd(-3,4);if(a===0)a=2;let r1=nz(-5,4),r2=nz(-4,5);if(r1===r2)r2=r1+1;
-      return{kind:pick(['중근','중근','한 근 대입','한 근 대입','두 근의 합 α+β','두 근의 곱 αβ','두 근으로 방정식 세우기']),
+      return{kind:pick(['중근','중근','두 근의 합 α+β','두 근의 곱 αβ','두 근으로 방정식 세우기']),
         k:rnd(1,4),sg:pick(['+','−']),r:rnd(1,3),a,r1,r2};},
     build(p){
       const kind=p.kind||'중근';
@@ -8852,7 +8787,7 @@ function GED_NECSUFF_POOL(){
     fields:[{k:'kind',label:'문제 종류',sel:['두 점 사이의 거리','원점에서의 거리','실생활 상황 (두 지점)']},
       {k:'x1',label:'A의 x',min:-3,max:4},{k:'y1',label:'A의 y',min:-3,max:4},{k:'tri',label:'가로·세로 차',sel:['3,4','4,3','6,8','8,6','1,1','2,2']}],
     def:{kind:'두 점 사이의 거리',x1:1,y1:1,tri:'3,4'},
-    rand(){return{kind:pick(['두 점 사이의 거리','두 점 사이의 거리','원점에서의 거리','실생활 상황 (두 지점)']),
+    rand(){return{kind:pick(['두 점 사이의 거리','두 점 사이의 거리','원점에서의 거리']),
       x1:rnd(-2,3),y1:rnd(-2,3),tri:pick(['3,4','4,3','3,4','4,3','6,8','8,6'])};},
     build(p){
       const kind=p.kind||'두 점 사이의 거리';
@@ -8936,8 +8871,8 @@ function GED_NECSUFF_POOL(){
     fields:[{k:'kind',label:'문제 종류',sel:['원점과 직선','점과 직선']},
       {k:'ab',label:'x, y 계수',sel:['3,4','4,3']},{k:'d',label:'정답(거리)',min:1,max:4},{k:'sg',label:'상수항 부호',sel:['−','+']},
       {k:'px',label:'[점과 직선] 점의 x',min:-4,max:4},{k:'py',label:'[점과 직선] 점의 y',min:-4,max:4}],
-    def:{kind:'원점과 직선',ab:'4,3',d:3,sg:'−',px:1,py:1},
-    rand(){return{kind:pick(['원점과 직선','원점과 직선','점과 직선']),ab:pick(['3,4','4,3']),d:rnd(1,4),sg:pick(['−','−','+']),px:nz(-3,3),py:nz(-3,3)};},
+    def:{kind:'원점과 직선',ab:'4,3',d:3,sg:'−',px:1,py:1},   // 기출(2025-1·2026-1·2026-2)은 모두 원점에서의 거리 → 랜덤은 원점만
+    rand(){return{kind:'원점과 직선',ab:pick(['3,4','4,3']),d:rnd(1,4),sg:pick(['−','−','+']),px:nz(-3,3),py:nz(-3,3)};},
     build(p){
       const kind=p.kind||'원점과 직선';
       /* ── 원점이 아닌 점에서의 거리 : 상수항을 거꾸로 맞춰 답이 정수가 되게 한다 ── */
@@ -10735,7 +10670,7 @@ function examChoiceItems(q){return(q.choicePic==='ineq'&&exfIneqChoices(q.choice
    쓰는 곳 : js/ui/examFig.js 의 EXAM_FIG 에 종류를 더한다 (examFigSVG 가 함께 찾는다)
    중졸 생성기(js/generators/middle.js)의 graph 데이터를 그린다.
      factor_tree · area_shape · trip · grid_pts · sector · rot_solid · parallel · iso_tri · right_tri
-     similar · tri_par · menu · dice · ballbag · lines2 · circ
+     similar · tri_par · menu · route · dice · ballbag · lines2 · circ
    원칙은 examFig.js 와 같다 : 검정 선, 큰 글씨, 정답이 그림에 드러나지 않게.
    -------------------------------------------------------------------- */
 function _sv(W,H,body){return`<svg class="exfig" viewBox="0 0 ${W} ${H}" width="${W}" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto"><rect width="${W}" height="${H}" fill="#fff"/>${body}</svg>`;}
@@ -10967,6 +10902,14 @@ Object.assign(EXAM_FIG,{
       s+=`<rect x="${x+8}" y="8" width="${gw-16}" height="30" rx="6" fill="#d9dce2" stroke="#555"/>`+_fsWrap(cx,27,name,maxChars,{sans:true,bold:true,size:15});
       let yy=62;items.forEach(it=>{const lines=lineCount(it,maxChars);s+=_fsWrap(cx,yy,it,maxChars,{sans:true,size:16});yy+=lines*25;});x+=gw+gap;});
     return _sv(W,H,s).replace('style="max-width:100%;height:auto"','style="max-width:none;height:auto"');
+  },
+  /* 이어지는 길 (2023-2회 19번) : 장소 세 곳 사이를 ways 갈래의 길로 잇는다 */
+  route(g){
+    const X=[62,200,338],y=78;let s='';
+    g.ways.forEach((n,j)=>{const x1=X[j],x2=X[j+1];
+      for(let i=0;i<n;i++){const b=n===1?0:(i/(n-1)-0.5)*150;s+=`<path d="M ${x1} ${y} Q ${(x1+x2)/2} ${y+b} ${x2} ${y}" fill="none" stroke="#111" stroke-width="2.4"/>`;}});
+    g.places.forEach((v,i)=>{s+=`<circle cx="${X[i]}" cy="${y}" r="8" fill="#111" stroke="#fff" stroke-width="2"/>`+_fsWrap(X[i],y+68,v,7,{sans:true,bold:true,size:16});});
+    return _sv(400,176,s);
   },
   /* 주사위 */
   dice(g){
@@ -12707,7 +12650,7 @@ function makeQ(ver,qNum,divCountIdxs,rangeMin,rangeMax,divMin,divMax,seenSet=nul
       tries++;q=null;
     }
     if(!q){try{q=qType===5?genMiddleMock():genMockProbStat();}catch(e){}}
-    if(!q)q={topic:'확률',q:'3명 중 2명을 순서대로 뽑는 경우의 수는?',choices:['3','6','9','12'],answer:1,meta:{category:'stat',type:'확률과 통계',diff:'기초'}};
+    if(!q)q={topic:'순열',q:'3명 중 2명을 순서대로 뽑는 경우의 수는?',choices:['3','6','9','12'],answer:1,meta:{category:'stat',type:'확률과 통계',diff:'기초'}};
     return{...q,category:'exam5',isMC:true,
       qLogTxt:q.q||q.topic||areaLabel};
   }
@@ -15962,7 +15905,7 @@ function graphToSVGStr(g){
    - 좌표 10문제 : 기록에는 글만 있으므로 생성기를 씨앗으로 다시 돌린다 (coordReplay — student/coordDaily.js).
                   식은 KaTeX, 그림은 학생이 문제를 풀 때 본 그림(정답 점은 숨긴 그림), 보기 그림도 그대로.
    - 기하학(기하: …) : 식 qTex · 그림 graph · 보기 순서 choices 가 있으면 그대로. 예전 기록(qTex 없음)은
-                  기하 생성기(GEO_GENS)를 씨앗으로 돌려 같은 문제를 찾아 식과 보기를 얻는다.
+                  기하 생성기(GEO_REPLAY_GENS)를 씨앗으로 돌려 같은 문제를 찾아 식과 보기를 얻는다.
    - 모의고사 · 문제풀기 검정고시 연습 : 학생 화면과 같은 MockQBody(student/mockExam.js)로 그린다.
    - 문제풀기 검정고시 · 모의고사 : 문제 글 + 그림(graph) + 보기(choices). 그림이 없는 예전 기록은
                   글에서 그림 조건을 읽어 내거나(tryReconstructGraph), 생성기를 씨앗으로 돌려 찾는다.
@@ -16026,7 +15969,7 @@ var _geoReplayCache=new Map();
 function geoReplay(rec){
   const txt=rec.qTxt||'';const key=txt+'|'+rec.cAns+'|'+rec.uAns;
   if(_geoReplayCache.has(key))return _geoReplayCache.get(key);
-  const pr=replaySearch(GEO_GENS,q=>q.q===txt&&String(q.choices[q.answer])===String(rec.cAns)
+  const pr=replaySearch(GEO_REPLAY_GENS,q=>q.q===txt&&String(q.choices[q.answer])===String(rec.cAns)
     &&(rec.uAns==null||rec.uAns==='미입력'||q.choices.map(String).includes(String(rec.uAns))),{limit:20000});
   _geoReplayCache.set(key,pr);return pr;
 }
@@ -16518,7 +16461,7 @@ var LD_MID_TYPE={'수와 연산':'m_num','문자와 식':'m_alg','함수':'m_fn'
 /* 영역 이름이 아니라 유형 이름만 남은 기록(좌표 · 기하 · 숙제)을 영역으로 옮기는 표 — 위에서부터 먼저 맞는 것 */
 var LD_HIGH_TOPIC=[
   [/^(유리함수|무리함수|합성함수|역함수)|집합|명제|(충분|필요)조건/,'h_set'],
-  [/^이차함수( 최|$)|이차방정식 (근과|중근)|두 근→|삼차방정식|사차방정식|연립부등식|이차부등식|절댓값 부등식|복소수/,'h_eq'],
+  [/^이차함수( 최|$)|이차방정식 (근과|중근|판별식)|두 근→|삼차방정식|사차방정식|연립부등식|이차부등식|절댓값 부등식|복소수/,'h_eq'],
   [/^(원$|원의 방정식|원의 대칭)|좌표 읽기|평행이동$|대칭이동|내분점|중점$|두 점 거리|점↔직선|거리|직선/,'h_geo'],
   [/다항식 사칙|항등식|나머지 정리|나누어떨어지는|조립제법/,'h_poly'],
   [/순열|조합|여사건|경우의 수\(/,'h_st'],
@@ -18752,7 +18695,7 @@ var MOCK_SUBTYPES_HIGH={
     ['다항식의 사칙연산',gen_poly_arith],['항등식',gen_poly_identity],['나머지정리',gen_poly_remainder],['나누어떨어지는 조건',gen_poly_divisible],['인수분해',gen_poly_factor],['조립제법',gen_poly_synthetic]
   ],
   '방정식과 부등식':[
-    ['복소수의 계산',gen_complex_calc],['켤레복소수',gen_complex_conjugate],['중근 조건',gen_quad_double_root],['근과 계수의 관계',gen_quad_vieta],['근으로 이차방정식 만들기',gen_from_roots],['삼차·사차방정식의 근',gen_cubic_quartic_root],['이차함수의 최댓값·최솟값',gen_quad_extremum],['연립방정식',gen_system_eq],['이차부등식',gen_quad_ineq],['연립부등식',gen_system_ineq],['절댓값 부등식과 수직선',gen_abs_ineq]
+    ['복소수의 계산',gen_complex_calc],['켤레복소수',gen_complex_conjugate],['중근 조건',gen_quad_double_root],['서로 다른 두 실근 조건',gen_quad_two_roots],['근과 계수의 관계',gen_quad_vieta],['근으로 이차방정식 만들기',gen_from_roots],['삼차·사차방정식의 근',gen_cubic_quartic_root],['이차함수의 최댓값·최솟값',gen_quad_extremum],['연립방정식',gen_system_eq],['이차부등식',gen_quad_ineq],['연립부등식',gen_system_ineq],['절댓값 부등식과 수직선',gen_abs_ineq]
   ],
   '도형과 기하':[
     ['두 점 사이의 거리',gen_two_point_dist],['수직선의 내분점',gen_internal_1d],['좌표평면의 내분점',gen_internal_2d],['직선의 방정식',gen_line_eq],['평행·수직인 직선',gen_parallel_perp_line],['좌표의 평행이동',gen_translation],['원의 방정식',gen_circle_eq_mock],['원과 직선의 접함',gen_circle_line_rel],['대칭이동',gen_symmetry_pt],['두 점을 지름으로 하는 원',gen_circle_diameter_pts],['원과 점의 대칭이동',gen_circle_sym_move],['원점과 직선 사이의 거리',gen_origin_line_dist]
@@ -18761,7 +18704,7 @@ var MOCK_SUBTYPES_HIGH={
     ['집합의 원소',gen_set_elements],['집합의 연산과 원소 개수',gen_set_count],['합집합·교집합 개수',gen_set_union_inter_sum],['같은 집합이 되는 조건',gen_set_equal_const],['진리집합',gen_truth_set],['명제와 역·대우',gen_proposition],['필요조건·충분조건',gen_nec_suff],['합성함수',gen_composite_func],['역함수',gen_inverse_func],['유리함수의 점근선',gen_rational_asymptote],['무리함수의 평행이동',gen_radical_translate]
   ],
   '확률과 통계':[
-    ['순열',()=>genMockProbStat(0)],['조합',()=>genMockProbStat(1)],['기본 확률',()=>genMockProbStat(2)],['여사건의 확률',()=>genMockProbStat(3)],['곱의 법칙',()=>genMockProbStat(4)],['합의 법칙',()=>genMockProbStat(5)]
+    ['순열',()=>genMockProbStat(0)],['조합',()=>genMockProbStat(1)],['이어지는 길 (곱의 법칙)',()=>genMockProbStat(2)],['두 수의 합 (합의 법칙)',()=>genMockProbStat(3)]
   ]
 };
 

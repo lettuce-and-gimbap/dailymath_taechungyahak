@@ -1517,8 +1517,9 @@ function GED_NECSUFF_POOL(){
       {k:'k',label:'중근용 k (c=k²)',min:1,max:5},{k:'sg',label:'x항 부호',sel:['+','−']},{k:'r',label:'대입용 근 r',min:1,max:3},{k:'a',label:'대입용 a',min:-4,max:4},
       {k:'r1',label:'[근과 계수] 근 1',min:-5,max:5},{k:'r2',label:'[근과 계수] 근 2',min:-5,max:5}],
     def:{kind:'중근',k:2,sg:'+',r:1,a:3,r1:-1,r2:5},
+    /* '한 근 대입'은 이차방정식 기출로 확인되지 않아 랜덤에서는 내지 않는다 (직접 고르면 가능) */
     rand(){let a=rnd(-3,4);if(a===0)a=2;let r1=nz(-5,4),r2=nz(-4,5);if(r1===r2)r2=r1+1;
-      return{kind:pick(['중근','중근','한 근 대입','한 근 대입','두 근의 합 α+β','두 근의 곱 αβ','두 근으로 방정식 세우기']),
+      return{kind:pick(['중근','중근','두 근의 합 α+β','두 근의 곱 αβ','두 근으로 방정식 세우기']),
         k:rnd(1,4),sg:pick(['+','−']),r:rnd(1,3),a,r1,r2};},
     build(p){
       const kind=p.kind||'중근';
@@ -1683,7 +1684,7 @@ function GED_NECSUFF_POOL(){
     fields:[{k:'kind',label:'문제 종류',sel:['두 점 사이의 거리','원점에서의 거리','실생활 상황 (두 지점)']},
       {k:'x1',label:'A의 x',min:-3,max:4},{k:'y1',label:'A의 y',min:-3,max:4},{k:'tri',label:'가로·세로 차',sel:['3,4','4,3','6,8','8,6','1,1','2,2']}],
     def:{kind:'두 점 사이의 거리',x1:1,y1:1,tri:'3,4'},
-    rand(){return{kind:pick(['두 점 사이의 거리','두 점 사이의 거리','원점에서의 거리','실생활 상황 (두 지점)']),
+    rand(){return{kind:pick(['두 점 사이의 거리','두 점 사이의 거리','원점에서의 거리']),
       x1:rnd(-2,3),y1:rnd(-2,3),tri:pick(['3,4','4,3','3,4','4,3','6,8','8,6'])};},
     build(p){
       const kind=p.kind||'두 점 사이의 거리';
@@ -1767,8 +1768,8 @@ function GED_NECSUFF_POOL(){
     fields:[{k:'kind',label:'문제 종류',sel:['원점과 직선','점과 직선']},
       {k:'ab',label:'x, y 계수',sel:['3,4','4,3']},{k:'d',label:'정답(거리)',min:1,max:4},{k:'sg',label:'상수항 부호',sel:['−','+']},
       {k:'px',label:'[점과 직선] 점의 x',min:-4,max:4},{k:'py',label:'[점과 직선] 점의 y',min:-4,max:4}],
-    def:{kind:'원점과 직선',ab:'4,3',d:3,sg:'−',px:1,py:1},
-    rand(){return{kind:pick(['원점과 직선','원점과 직선','점과 직선']),ab:pick(['3,4','4,3']),d:rnd(1,4),sg:pick(['−','−','+']),px:nz(-3,3),py:nz(-3,3)};},
+    def:{kind:'원점과 직선',ab:'4,3',d:3,sg:'−',px:1,py:1},   // 기출(2025-1·2026-1·2026-2)은 모두 원점에서의 거리 → 랜덤은 원점만
+    rand(){return{kind:'원점과 직선',ab:pick(['3,4','4,3']),d:rnd(1,4),sg:pick(['−','−','+']),px:nz(-3,3),py:nz(-3,3)};},
     build(p){
       const kind=p.kind||'원점과 직선';
       /* ── 원점이 아닌 점에서의 거리 : 상수항을 거꾸로 맞춰 답이 정수가 되게 한다 ── */

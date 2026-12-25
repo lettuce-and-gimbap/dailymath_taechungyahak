@@ -156,16 +156,16 @@ function genMockPoly(){
 function gen_complex_calc(){
   const t=pick([1,3]);
   if(t===1){ // (x−a)+yi=p+qi 꼴 → x,y 값
-    const a=randInt(1,4),y0=randInt(1,5),p=randInt(1,5),q=randInt(1,5);
+    const a=randInt(1,4),p=randInt(1,5),q=randInt(1,5);
     const x0=p+a;
     const ask=pick(['x','y','x+y']);
     const ans=ask==='x'?x0:ask==='y'?q:x0+q;
     const{choices,answer}=makeChoices(String(ans),[ans+1,ans-1,ans+2].filter(w=>w!==ans).map(String));
-    return{topic:'복소수',q:`등식 (x−${a})+${y0}i=${p}+${q}i를 만족하는 실수 x, y의 값은? (단, i=√−1)`,choices,answer,meta:{category:'eq',type:'방정식과 부등식',diff:'기초'},
+    return{topic:'복소수',q:`등식 (x−${a})+yi=${p}+${q===1?'':q}i를 만족시키는 두 실수 x, y에 대하여 ${ask}의 값은? (단, i=√−1)`,choices,answer,meta:{category:'eq',type:'방정식과 부등식',diff:'기초'},
       sol:[
         `복소수 등식: 실수부끼리, 허수부끼리 같아야 합니다.`,
         `실수부: x−${a} = ${p} → x = ${p}+${a} = ${x0}`,
-        `허수부: ${y0} = ${q} (이미 주어진 조건으로 y=${q})`,
+        `허수부: y = ${q}`,
         ask==='x'?`문제에서 x를 묻고 있으므로 정답은 ${x0}입니다.`:ask==='y'?`문제에서 y를 묻고 있으므로 정답은 ${q}입니다.`:`x+y = ${x0}+${q} = ${ans}입니다.`
       ]};
   }
