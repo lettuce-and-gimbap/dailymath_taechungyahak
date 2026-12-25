@@ -129,6 +129,7 @@ function gedCLibFor(lib,uids){
 
 function gedNewRec(u,idx,params){return{key:`${u.id}-${idx}-${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}`,uid:u.id,idx,params,override:null,rev:0};}
 
+/* build 가 qk 를 주면(문제 글은 늘 같고 <보기>·보기만 달라지는 '명제 고르기'·'집합 고르기') 겹침은 문제 글 대신 qk 로 가린다 */
 function gedSafeBuild(u,p){try{const r=u.build(p);return r&&!r.err?r:null;}catch(e){return null;}}
 
 function gedSheetId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
@@ -168,7 +169,7 @@ function gedGenUnit(u,count,withEx,opts,usedRecs){
     /* 겹쳐서 다시 뽑을 때 reroll 이 있는 유형은 처음 뽑은 문제 종류를 지킨다 (p1 의 종류 섞기 순서가 밀리지 않게) */
     const again=()=>{const c=first&&u.reroll?u.reroll(first):u.rand(opts);return plan&&plan[i-1]?{...c,...plan[i-1]}:c;};
     for(let t=0;t<20;t++){const c=again();if(!first)first=c;const r=gedSafeBuild(u,c);if(!r)continue;
-      const k=r.q+'|'+(r.answerTex||r.answerRaw||'');if(!seen.has(k)){seen.add(k);params=c;break;}}
+      const k=(r.qk||r.q)+'|'+(r.answerTex||r.answerRaw||'');if(!seen.has(k)){seen.add(k);params=c;break;}}
     if(!params){for(let t=0;t<10&&!params;t++){const c=again();if(gedSafeBuild(u,c))params=c;}}
     out.push(gedNewRec(u,i,params||{...u.def}));
   }
@@ -186,7 +187,7 @@ function gedKindOf(u,params){
 function gedSigOf(u,params){
   const r=gedSafeBuild(u,params);if(!r)return null;
   const sec={};(u.fields||[]).forEach(f=>{if(f.sel&&f.k!==(((u.fields||[]).find(g=>g.sel)||{}).k))sec[f.k]=String(params[f.k]);});
-  return{q:String(r.q||''),ans:String(r.answerTex!==undefined?r.answerTex:(r.answerRaw!==undefined?r.answerRaw:(r.choices&&r.choices[r.ans])||'')),kind:gedKindOf(u,params),sec};
+  return{q:String(r.qk||r.q||''),ans:String(r.answerTex!==undefined?r.answerTex:(r.answerRaw!==undefined?r.answerRaw:(r.choices&&r.choices[r.ans])||'')),kind:gedKindOf(u,params),sec};
 }
 function gedPickSpread(u,n,opts,fixed){
   if(u.plan)return gedGenUnit(u,n,false,opts,fixed).map(r=>r.params);
