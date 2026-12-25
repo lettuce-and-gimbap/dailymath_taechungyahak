@@ -289,13 +289,12 @@ function gen_rational_asymptote(){
     const aV=pick([2,3,4,-2,-3]),bV=pick([3,4,-1,-2]);
     const ans=aV;
     const{choices,answer}=makeChoices(String(ans),[ans+1,ans-1,bV].filter(w=>w!==ans).slice(0,3).map(String));
-    const pStr=aV>0?`x−${aV}`:`x+${-aV}`;
     const bStr=bV>=0?`+${bV}`:String(bV);
-    return{topic:'유리함수 점근선',q:`유리함수 y=1/(${pStr})${bStr}의 그래프의 점근선이 x=${aV}, y=${bV}일 때, 상수 a의 값은?`,choices,answer,meta:{category:'func',type:'집합과 함수',diff:'기초'},
+    return{topic:'유리함수 점근선',q:`유리함수 y=1/(x−a)${bStr}의 그래프의 점근선이 두 직선 x=${aV}, y=${bV}일 때, 상수 a의 값은?`,choices,answer,meta:{category:'func',type:'집합과 함수',diff:'기초'},
       graph:{type:'rational',k:1,p:aV,q:bV},
       sol:[
         `세로 점근선 x=a는 분모(x−a)를 0으로 만드는 x값입니다.`,
-        `분모가 ${pStr}이므로 ${pStr}=0, 즉 x=${aV}에서 점근선이 생깁니다.`,
+        `주어진 세로 점근선이 x=${aV}이므로 x=a와 비교합니다.`,
         `따라서 a=${aV}입니다.`
       ]};
   }
