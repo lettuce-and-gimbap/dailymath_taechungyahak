@@ -82,7 +82,7 @@ function StudentDetail({student,onBack,folders,customFolders,onAssignFolder,onCl
   const logs=student.logs||[]; // ※ 분석 엔진은 전체 로그 사용 (필터 금지)
   const allWrongQs=useMemo(()=>logs.flatMap((l,li)=>(l.questions||[]).filter(q=>!q.isOk).map(q=>({...q,_logDate:l.date,_logType:l.type,_logIdx:li}))),[logs]);
   const a=analyzeStudent(student);
-  const LIGHT_CLS={'light-red':'bg-red-50 text-red-700 border border-red-200','light-yel':'bg-yellow-50 text-yellow-700 border border-yellow-200','light-grn':'bg-green-50 text-green-700 border border-green-200'};
+  const LIGHT_CLS={'light-red':'bg-red-50 text-red-700 border border-red-200','light-yel':'bg-yellow-50 text-yellow-700 border border-yellow-200','light-grn':'bg-green-50 text-green-700 border border-green-200','light-gry':'bg-gray-100 text-gray-500 border border-gray-200'};
   const ORD=['①','②','③','④'];
 
   // ── 4축 분석 엔진 (객관 지표) ──
@@ -138,8 +138,8 @@ function StudentDetail({student,onBack,folders,customFolders,onAssignFolder,onCl
 
   // 차트 데이터 (순수 정답률)
   const chartData=useMemo(()=>
-    logs.slice(0,10).reverse().map((l,i)=>({
-      i,acc:calcRawAccuracy(l.questions)??0,date:l.date,type:l.type
+    logs.filter(l=>calcRawAccuracy(l.questions)!==null).slice(0,10).reverse().map((l,i)=>({
+      i,acc:calcRawAccuracy(l.questions),date:l.date,type:l.type
     }))
   ,[logs]);
 
@@ -190,7 +190,7 @@ function StudentDetail({student,onBack,folders,customFolders,onAssignFolder,onCl
     };
 
     // ── 색상 상태 계산 ──
-    const statusColor = a.status.color === 'green' ? '#16a34a' : a.status.color === 'red' ? '#dc2626' : '#d97706';
+    const statusColor = a.status.color === 'light-grn' ? '#16a34a' : a.status.color === 'light-red' ? '#dc2626' : '#d97706';
     const accColor    = summary.rawAcc >= 80 ? '#16a34a' : summary.rawAcc >= 60 ? '#d97706' : '#dc2626';
     const momColor    = momentum.trend === 'rising' ? '#16a34a' : momentum.trend === 'declining' ? '#dc2626' : '#6366f1';
 
@@ -1035,6 +1035,9 @@ function StudentDetail({student,onBack,folders,customFolders,onAssignFolder,onCl
       })()}
     </div>
 
+    {/* ── 한눈에 보기 (teacher/classOverview.js) ── */}
+    <StudentSnapshot student={student}/>
+
     {/* ── 피드백 주기 ── */}
     <QuickFeedbackPanel student={student}/>
 
@@ -1069,7 +1072,7 @@ function StudentDetail({student,onBack,folders,customFolders,onAssignFolder,onCl
       <div className="grid grid-cols-3 gap-2 mb-4">
         <div className="bg-indigo-50 rounded-2xl p-3 text-center">
           <div className="text-2xl font-black text-indigo-700">{summary.rawAcc}<span className="text-sm">%</span></div>
-          <div className="text-[10px] font-bold text-indigo-500 mt-0.5">순수<br/>정답률</div>
+          <div className="text-[10px] font-bold text-indigo-500 mt-0.5">최근 8회<br/>정답률</div>
         </div>
         <div className={`rounded-2xl p-3 text-center ${momentum.trend==='rising'?'bg-emerald-50':momentum.trend==='declining'?'bg-red-50':'bg-blue-50'}`}>
           <div className={`text-xl font-black ${momentumInfo.cls}`}>{momentumInfo.icon}</div>

@@ -64,7 +64,24 @@ function genQuadraticQ(){
   return{topic:'이차함수 최솟값',q:`y = (x−1)²+2 에서  −1 ≤ x ≤ 3 일 때, 최솟값은?`,choices:['2','3','6','11'],answer:0,graph:{type:'quadratic',p:1,q:2,a:1,ds:-1,de:3}};
 }
 
-function genDistanceQ(){
+/* 고졸 기출의 거리 문제(2025-1·2026-1·2026-2회)는 모두 '원점과 직선 사이의 거리'이고 계수가 3·4 라 √ 가 남지 않는다.
+   아무 점에서 재는 옛 문제는 예전 기록을 다시 그릴 때(any=true)만 쓴다 */
+function genDistanceQ(any){
+  if(any!==true){
+    const[la,lb0]=pick([[3,4],[4,3]]),lb=lb0*pick([1,1,-1]);
+    const n=pick([5,10,15,20,5,10,15,20,6,8,9,12]),lc=n*pick([1,-1]);
+    const f=v=>v%5===0?String(v/5):`${v}/5`,correct=f(n);
+    const{choices,answer}=makeChoices(correct,(n%5===0?[n+5,n>5?n-5:n+10,n>5?n+10:n+15]:[n+1,n-1,n+2]).map(f));
+    const lineStr=_pl([[la,'x'],[lb,'y'],[lc,'']]),p=v=>v<0?`(${v})`:String(v);
+    return{topic:'점과 직선 거리',q:`원점과 직선 ${lineStr} = 0 사이의 거리는?`,
+      qTex:`원점과 직선 $${lineStr.replace(/−/g,'-')}=0$ 사이의 거리는?`,choices,answer,graph:{type:'distance',ptX:0,ptY:0,la,lb,lc},
+      sol:[
+        `원점과 직선 ax+by+c=0 사이의 거리 = |c| ÷ √(a²+b²)`,
+        `a=${la}, b=${lb}, c=${lc} 이므로 위쪽은 |${lc}| = ${n}`,
+        `아래쪽은 √(${p(la)}²+${p(lb)}²) = √(${la*la}+${lb*lb}) = √25 = 5`,
+        `거리 = ${n} ÷ 5 = ${correct}`
+      ]};
+  }
   for(let t=0;t<60;t++){
     const la=pick([-3,-2,-1,1,2,3]),lb=pick([-4,-3,-2,-1,1,2,3,4]);
     const x0=randInt(-3,3),y0=randInt(-3,3),lc=randInt(-6,6);
@@ -148,10 +165,12 @@ function genCircleQ(only){
 
 var SYM_LIST=[{k:'x축',fn:(x,y)=>[x,-y]},{k:'y축',fn:(x,y)=>[-x,y]},{k:'원점',fn:(x,y)=>[-x,-y]},{k:'y=x',fn:(x,y)=>[y,x]},{k:'y=-x',fn:(x,y)=>[-y,-x]}];
 
-function genSymmetryQ(){
-  const px=pick([-4,-3,-2,-1,1,2,3,4]),py=pick([-4,-3,-2,-1,1,2,3,4]),sym=pick(SYM_LIST);
+/* 고졸 기출 14번에 나온 대칭은 x축·y축·원점·직선 y=x 뿐이다. y=−x 는 예전 기록을 다시 그릴 때(all=true)만 쓴다 */
+function genSymmetryQ(all){
+  const LIST=all===true?SYM_LIST:SYM_LIST.filter(s=>s.k!=='y=-x');
+  const px=pick([-4,-3,-2,-1,1,2,3,4]),py=pick([-4,-3,-2,-1,1,2,3,4]),sym=pick(LIST);
   const[rx,ry]=sym.fn(px,py);const correct=`(${rx}, ${ry})`;
-  const wrongs=[...SYM_LIST.filter(s=>s.k!==sym.k).map(s=>{const[wx,wy]=s.fn(px,py);return`(${wx}, ${wy})`}),`(${rx+1}, ${ry})`,`(${rx}, ${ry+1})`].filter(w=>w!==correct);
+  const wrongs=[...LIST.filter(s=>s.k!==sym.k).map(s=>{const[wx,wy]=s.fn(px,py);return`(${wx}, ${wy})`}),`(${rx+1}, ${ry})`,`(${rx}, ${ry+1})`].filter(w=>w!==correct);
   const{choices,answer}=makeChoices(correct,wrongs);
   const symT=sym.k==='x축'?'$x$축':sym.k==='y축'?'$y$축':sym.k==='원점'?'원점':sym.k==='y=x'?'직선 $y=x$':'직선 $y=-x$';
   return{topic:'대칭이동',q:`점 (${px}, ${py})를 ${sym.k}에 대하여 대칭이동한 점은?`,
@@ -159,3 +178,5 @@ function genSymmetryQ(){
 }
 
 var GEO_GENS=[genRadicalQ,genRationalQ,genQuadraticQ,genDistanceQ,genCircleQ,genSymmetryQ];
+/* 선생님 화면에서 예전 기록을 찾을 때만 : 지금은 내지 않는 문제까지 포함 */
+var GEO_REPLAY_GENS=[...GEO_GENS,()=>genSymmetryQ(true),()=>genDistanceQ(true)];

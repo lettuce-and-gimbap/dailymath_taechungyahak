@@ -53,14 +53,15 @@ function exfPlane(win,opt){
     /* 모눈 (중학교 좌표 읽기) */
     grid(step){step=step||1;for(let i=Math.ceil(xmin);i<=xmax;i+=step)el.push(`<line x1="${X(i)}" y1="${Y(ymin)}" x2="${X(i)}" y2="${Y(ymax)}" stroke="#c9ced8" stroke-width="1"/>`);
       for(let j=Math.ceil(ymin);j<=ymax;j+=step)el.push(`<line x1="${X(xmin)}" y1="${Y(j)}" x2="${X(xmax)}" y2="${Y(j)}" stroke="#c9ced8" stroke-width="1"/>`);},
-    /* 축 + 눈금 숫자(ticks 가 참일 때만) */
-    axes(ticks){
+    /* 축 + 눈금 숫자(ticks 가 참일 때만). o.right · o.up : 원점 글자 O 를 보통 자리(왼쪽 아래) 대신 오른쪽·위에 쓴다 */
+    axes(ticks,o){
+      o=o||{};
       const ax=`stroke="#111" stroke-width="1.8"`;
       el.push(`<line x1="${X(xmin)-10}" y1="${Y(0)}" x2="${X(xmax)+12}" y2="${Y(0)}" ${ax}/><polygon points="${X(xmax)+20},${Y(0)} ${X(xmax)+9},${Y(0)-5} ${X(xmax)+9},${Y(0)+5}" fill="#111"/>`);
       el.push(`<line x1="${X(0)}" y1="${Y(ymin)+10}" x2="${X(0)}" y2="${Y(ymax)-12}" ${ax}/><polygon points="${X(0)},${Y(ymax)-20} ${X(0)-5},${Y(ymax)-9} ${X(0)+5},${Y(ymax)-9}" fill="#111"/>`);
       labels.push(`<text x="${X(xmax)+14}" y="${Y(0)+FS+2}" font-size="${FS}" font-style="italic" font-family="${EXF_SERIF}">x</text>`);
       labels.push(`<text x="${X(0)+9}" y="${Y(ymax)-8}" font-size="${FS}" font-style="italic" font-family="${EXF_SERIF}">y</text>`);
-      labels.push(`<text x="${X(0)-6}" y="${Y(0)+FS}" font-size="${FS}" text-anchor="end" font-family="${EXF_SERIF}" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">O</text>`);
+      labels.push(`<text x="${X(0)+(o.right?6:-6)}" y="${Y(0)+(o.up?-7:FS)}" font-size="${FS}" text-anchor="${o.right?'start':'end'}" font-family="${EXF_SERIF}" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">O</text>`);
       if(ticks){const fs=Math.min(FS-2,u*0.62);
         for(let i=Math.ceil(xmin);i<=xmax;i++){if(!i)continue;el.push(`<line x1="${X(i)}" y1="${Y(0)-4}" x2="${X(i)}" y2="${Y(0)+4}" stroke="#111" stroke-width="1.5"/>`);
           labels.push(`<text x="${X(i)}" y="${Y(0)+fs+5}" font-size="${fs}" text-anchor="middle" font-family="${EXF_SERIF}">${i<0?'−'+(-i):i}</text>`);}
@@ -169,7 +170,10 @@ var EXAM_FIG={
     if(mq){A=[+mq[1],+mq[2]];B=[+mq[3],+mq[4]];}
     const w={xmin:Math.min(-1,h-r-1),xmax:Math.max(1,h+r+1),ymin:Math.min(-1,k-r-1),ymax:Math.max(1,k+r+1)};
     if(A&&B){w.ymax+=0.8;w.ymin-=0.8;w.xmin-=2;w.xmax+=2;}   // 끝 점 이름표 자리
-    const P=exfPlane(w,{unit:Math.min(44,300/(2*r+3))});P.axes(false);
+    const P=exfPlane(w,{unit:Math.min(44,300/(2*r+3))});
+    /* 원점을 지나거나 두 축에 모두 접하는 원은 선이 원점 가까이를 지난다 → O 를 중심의 반대쪽에 써서 원의 선과 겹치지 않게 한다 */
+    const pass=h*h+k*k===r*r,near=!A&&(pass||(Math.abs(h)===r&&Math.abs(k)===r));
+    P.axes(false,near?{right:h<0,up:k<0}:null);
     P.circle(h,k,r);P.dot(h,k,{r:4});
     if(A&&B){
       P.seg(A[0],A[1],B[0],B[1],{w:2});
@@ -200,7 +204,11 @@ var EXAM_FIG={
         P.text(x,y,s,{math:true,px,py,anchor,size:fs});
       });
     }else if(g.show==='center'||/중심(이|의 좌표가) \(|대칭이동/.test(q&&q.q||'')){
-      P.guide(h,k);if(h)P.xval(h,null,k<0?false:'force');if(k)P.yval(k,null,h<0);
+      P.guide(h,k);
+      /* 원점을 지나는 원이 축 너머로 조금만 나가면(한 칸) 값 글자가 원의 선에 걸린다 → 원 안쪽, 점선 옆에 쓴다 */
+      const inX=pass&&h&&k&&r-Math.abs(k)<2,inY=pass&&h&&k&&r-Math.abs(h)<2;
+      if(inX)P.text(h,0,P.num(h),{anchor:h<0?'end':'start',dx:h<0?-6:6,dy:k<0?P.FS:-7});else if(h)P.xval(h,null,k<0?false:'force');
+      if(inY)P.text(0,k,P.num(k),{anchor:h<0?'end':'start',dx:h<0?-6:6,dy:k<0?P.FS:-7});else if(k)P.yval(k,null,h<0);
     }
     return P.svg();
   },
@@ -359,12 +367,12 @@ function examExtrasHTML(q){
   const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   let h='';
   if(q.boxUnit)h+=`<div style="text-align:right;font-size:12px;margin-top:4px">${esc(q.boxUnit)}</div>`;
-  if(q.box)h+=`<div style="border:1.5px solid #888;padding:8px 12px;margin:6px 0;text-align:center;word-spacing:16px">${esc(q.box)}</div>`;
+  if(q.box)h+=`<div style="border:1.5px solid #888;padding:8px 12px;margin:6px 0;text-align:center;word-spacing:16px">${/^[-−\d.\s,]+$/.test(q.box)?esc(q.box):examHtml(toExamTex(q.box))}</div>`;
   if(q.table){const td='border:1px solid #888;padding:3px 10px;text-align:center';
-    h+=`<table style="border-collapse:collapse;margin:8px auto;font-size:13px">${q.table.head?`<tr>${q.table.head.map(c=>`<th style="${td};background:#eee">${esc(c)}</th>`).join('')}</tr>`:''}`
-      +q.table.rows.map((r,i)=>`<tr>${r.map(c=>`<td style="${td}${q.table.sumRow&&i===q.table.rows.length-1?';background:#eee;font-weight:700':''}">${esc(c)}</td>`).join('')}</tr>`).join('')+'</table>';}
+    h+=`<table style="border-collapse:collapse;margin:8px auto;font-size:13px">${q.table.head?`<tr>${q.table.head.map(c=>`<th style="${td};background:#eee">${examHtml(toExamTex(c))}</th>`).join('')}</tr>`:''}`
+      +q.table.rows.map((r,i)=>`<tr>${r.map(c=>`<td style="${td}${q.table.sumRow&&i===q.table.rows.length-1?';background:#eee;font-weight:700':''}">${examHtml(toExamTex(c))}</td>`).join('')}</tr>`).join('')+'</table>';}
   const g=q.graph;
-  if(g&&g.type==='system_eq')h+=`<div style="margin:6px 0 6px 24px;border-left:2px solid #333;padding-left:10px;line-height:1.7">${g.eqs.map(esc).join('<br>')}</div>`;
+  if(g&&g.type==='system_eq')h+=`<div style="margin:6px 0;text-align:center">${examHtml(`$\\begin{cases}${g.eqs.map(e=>_exRunTex(e)).join('\\\\')}\\end{cases}$`)}</div>`;
   else if(g){const f=examFigSVG(q)||(typeof graphToSVGStr==='function'?graphToSVGStr(g):'');if(f)h+=`<div style="margin:8px auto;max-width:300px">${f}</div>`;}
   return h;
 }
