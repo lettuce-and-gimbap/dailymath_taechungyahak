@@ -82,9 +82,10 @@ js/
 │       ├── geometry.js     ③ 도형의 방정식
 │       ├── setFunction.js  ④ 집합과 함수
 │       └── probStat.js     ⑤ 확률과 통계
-├── worksheet/     만능 학습지 엔진 (gedCore.js · gedUnits.js)
+├── worksheet/     만능 학습지 엔진 (gedCore.js · gedUnits.js · gedPager.js = A4 쪽 나누기)
 ├── ui/            로그인·스플래시·인쇄 모달 등 학생/선생님 공용 화면
 │                  examFig.js · examFigShapes.js = 기출 모양 그림(graph 데이터 → SVG)
+│                  examPaper.js = 시험지 인쇄창 (모의고사 · 오답 · 회차 문제지 공용)
 ├── student/       학생 화면 (홈 · 문제풀기 · 기하학 · 모의고사 · 기록 · 숙제)
 ├── teacher/       선생님 화면 (학생관리 · 상세분석 · 오답노트 · 공지 · 학습지)
 │                  learningData.js(계산) · classOverview.js(화면) = 학습 기록 모아 보기
@@ -151,9 +152,20 @@ js/
   클라우드(Firestore) 저장은 자동이 아니라 [💾 저장]을 눌러야 한다.
   붙여넣기는 글자만(`GS.plainPaste`). 이 도구막대 안 버튼은 전역 `button{min-height:54px!important}` 에 눌리지 않도록 `.gfb` 규칙으로 높이를 따로 준다.
 - **글자 크기 4단** : 전체 글자 `cfg.fs`(px) · 문제 글자 `cfg.qs`(배율, `.qtext`·`.choices`) · 개념 글자 `cfg.cs`(배율, `.card.concept`) · 숫자·수식 `cfg.ms`(배율, `.katex`·`.nm`·좌표평면 눈금).
-  `.gsheet` 의 CSS 변수 `--fs/--qs/--cs/--ms` 로 들어가며, 인쇄 때 `fs` 는 21px 로 묶이지만 `qs/ms` 는 em 배율이라 인쇄·PDF에도 반영된다.
+  `.gsheet` 의 CSS 변수 `--fs/--qs/--cs/--ms` 로 들어가며, 인쇄 크기는 `fs × 0.875`(화면 24px → 종이 21px)라서 네 가지 모두 인쇄·PDF에 반영된다.
   글 속 맨 숫자(3개, 5명)는 `GS.probHTML` 안의 `numSpan()` 이 `<span class="nm">` 으로 감싼다 (수식·SVG·문항 번호는 제외).
   planeSVG 눈금 숫자는 칸 너비에 따라 키우는 한도(`cap`)가 있어 옆 숫자와 겹치지 않는다.
+- **A4 쪽 나누기 (`js/worksheet/gedPager.js`, 2026-12-25)** : 쪽 나눔을 브라우저에 맡기면 개념이 한 줄만 길어져도 카드가 통째로 2쪽으로 밀려 1쪽에 제목·날짜 칸만 남는다. 그래서 인쇄 전에 높이를 재어 직접 나눈다.
+  - 규칙 : 첫 개념은 반드시 1쪽에서 시작(넘치면 최소 72%까지 줄이고, 그래도 넘치면 줄 사이에서 자름) · `이 학습지를 쓰는 방법` 안내 때문에 넘치면 안내를 한 줄로 접음(`data-gfmini`) · 제목은 뒤 카드와 붙여 둠 · 칸보다 긴 수식은 그 수식만 줄임 · 그림이 큰 두 문항은 그림만 줄여 한 쪽에.
+  - `gedPageFit`·`gedPageClean`(과 `examPaperFit`)은 **`toString()` 으로 인쇄창에 옮겨 쓴다.** 바깥 변수, 전개·구조분해·typeof·class 를 쓰지 말 것.
+  - 표시는 `data-gf*` 속성과 style 로만 남기고 `GS.cleanHtml` 이 저장 때 지운다. 새 표시를 더하면 `gedPageClean` 에도 한 줄 더한다.
+  - 화면의 `.gsheet.a4` 와 인쇄는 `layoutCSS()` 하나를 같이 쓴다. 한쪽만 고치면 화면에서 나눈 자리와 인쇄가 어긋난다(`.katex` 줄 높이도 1.2 로 고정해 둔 이유).
+  - 확인법 : 27유형을 기본 · 개념 7줄 추가 · 글자 30px 2단 · 정답 보이기로 PDF 를 뽑아 `window.gsPages.pages` 와 PDF 쪽수가 같은지, 1쪽에 개념이 있는지 본다.
+- **[📄 A4 쪽 모양으로 편집]** : 미리보기를 다시 그리지 않고 감싼 상자의 class(`gfa4`)만 바꿔 화면 가득 띄운다(커서·되돌리기 기록이 남도록 **구조를 조건부로 바꾸지 말 것**). 고칠 때마다 0.35초 뒤 쪽을 다시 나누고, 한글 조합 중에는 기다린다.
+- **글꼴·줄 간격** : `cfg.font`(`GS.FONTS`) · `cfg.lh` · `cfg.fit`(1쪽 맞춤). 없는 옛 저장본은 주아·1.7·켜짐으로 읽는다. 도구막대의 글꼴·크기·정렬은 드래그한 글에만 들어간다.
+  정렬은 `GS.setAlign` 이 문단의 `text-align` 을 직접 바꾼다(`execCommand('justify…')` 는 `<p>` 안에 `<div>` 를 넣어 다시 열 때 문단이 깨진다).
+  되돌리기(`GS.undo`)는 편집 칸마다 저장용 HTML 을 80단계까지 쌓는 방식이다. 화면 요소를 직접 바꾸는 새 도구는 끝에 `fireInput(host)` 를 불러야 되돌리기에 잡힌다.
+- **`.katex svg` 주의** : 루트 기호도 svg 다. `svg{height:auto…}` 같은 그림용 규칙을 넣으면 인쇄에서 루트가 사라지므로, 그림 규칙을 더할 때 `.katex svg` 를 되돌리는 규칙이 뒤에 있는지 본다.
 - **내 개념 설명(유형별 기본값)** : 학습지에서 개념 카드를 고치면 그 글이 유형 id 별로 저장되고,
   다음 [새 학습지 추가] 때 처음 설명 대신 들어간다 (`gedLoadCLib`/`gedCLibFor`, 로컬 `ged_concept_lib_v1`
   + Firestore `teacherSettings/gedConcepts`). 항목은 `{html, updatedAt}`, `html:null` = 처음 설명으로 되돌림(기기 간 병합용).
@@ -351,6 +363,13 @@ js/
 - **`ovRef`(고쳐 둔 글 보관)는 첫 렌더 전에 채운다** — useEffect 로 채우면 펼쳐진 학습지가 고친 글 대신 새로 만든 글로 먼저 그려지고, 그 위에서 고치면 저장된 글이 덮인다.
 - **원의 방정식 문제풀이는 반지름이 늘 정수이고, 루트·거리 공식(원점과 직선 사이의 거리, 두 점 사이 거리)으로 구하지 않는다** (2026-10-30). 지름 끝점 문제는 가로·세로로 나란한 두 점만 써서 '지름÷2'로 구하고, 해설에도 √ 를 쓰지 않는다. 원을 새로 만들 때 이 규칙을 지킬 것.
 - 검증 : 모든 중졸·고졸 생성기를 300회씩 돌려 보기 4개 · 중복 없음 · 정답 번호 · NaN · KaTeX 오류 · 그림 생성 실패가 0인지, 위 '표기 도우미' 정규식(1x·+0)이 걸리지 않는지 본다.
+
+## 🖨 시험지 인쇄창 (js/ui/examPaper.js)
+
+모의고사 문제지 · 오답 문제지 · 회차 인쇄는 모두 `openExamPaper({title,meta,cols,fs,showAns,ansToggle,items})` 를 쓴다. 화면마다 인쇄 HTML 을 따로 만들지 말 것.
+- 문제 글·보기·풀이는 `paperText()`(KaTeX), 그림·표·자료 상자는 `paperFig()`/`examExtrasHTML()` 로 만든다. 평문을 그대로 찍으면 `x<3` 의 `<` 뒤가 태그로 읽혀 글이 사라진다.
+- 글꼴이 다 온 뒤(`document.fonts.ready`) 쪽을 나누고 인쇄한다. 정해진 시간만 기다렸다 `print()` 하면 수식 기호가 빈다.
+- 2단은 쪽마다 왼쪽 단을 다 채우고 오른쪽 단으로 간다.
 
 ## 📐 학생 기하학 탭 수식 (js/student/explore.js · js/math/expr.js)
 

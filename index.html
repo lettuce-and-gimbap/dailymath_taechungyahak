@@ -1251,6 +1251,9 @@ function _exRunTex(r){
   /* 단위 */
   s=s.replace(/\((cm|mm|km|mg|kg|g|m|L|mL)\)/g,'(\\mathrm{$1})');
   s=s.replace(_EX_UNIT,(m,d,u)=>`${d}\\,\\mathrm{${u.replace('²','^2')}}`);
+  /* 괄호·분수·글자 뒤 단위 : (4+a)cm² · (500x+100)g · acm — 곱한 글자(이탤릭)로 읽히지 않게. f(x)g(x) 의 g 는 건드리지 않는다 */
+  s=s.replace(/([)}])\s?(cm|km|mm|mg|kg|mL|g|L)(?![A-Za-z(])/g,'$1\\,\\mathrm{$2}');
+  s=s.replace(/(?<![A-Za-z\\])([a-z])(cm|km|mm|kg|mg)(?![A-Za-z])/g,'$1\\,\\mathrm{$2}');
   /* 삼각비 */
   s=s.replace(/\b(sin|cos|tan)\s*/g,'\\$1 ');
   /* 대문자 이름 : 길이(AB=…, =AB)는 윗줄, 나머지는 바로 선 글씨 */
@@ -5747,6 +5750,204 @@ function genMockProbStat(requestedType){
 }
 
 
+// ========== js\worksheet\gedPager.js ==========
+// === js/worksheet/gedPager.js ===
+/* --------------------------------------------------------------------
+   만능 학습지 쪽 나누기 (A4)
+   쓰는 곳 : worksheet/gedCore.js 의 docHTML(인쇄창) · teacher/gedWorksheet.js 의 [📄 A4 편집]
+
+   브라우저에 쪽 나눔을 맡기면, 개념 글이 한 줄만 길어져도 개념 카드가 통째로 2쪽으로 밀려
+   1쪽에는 제목과 이름·날짜 칸만 남는다. 그래서 인쇄 전에 높이를 재어 어디서 쪽을 나눌지 직접 정한다.
+     1) 1쪽의 첫 카드(보통 개념)는 반드시 1쪽에서 시작한다. 넘치면 글자·그림을 조금 줄여(최소 72%) 넣고,
+        그래도 안 되면 줄(li·p) 사이에서 잘라 다음 쪽으로 잇는다.
+        '이 학습지를 쓰는 방법' 안내가 함께 있어 넘칠 때는 안내를 한 줄로 접는다(data-gfmini).
+     2) 제목(h2·h3)은 뒤따르는 카드와 떨어지지 않는다.
+     3) 칸보다 긴 수식은 잘리지 않게 그 수식만 줄인다.
+   화면(.gsheet.a4)과 인쇄의 폭·글자 크기가 같아서, 화면에서 나눈 자리가 인쇄에서도 그대로다.
+
+   ⚠️ gedPageFit 은 toString() 으로 인쇄창에 그대로 옮겨 쓴다. 바깥 변수·도우미를 쓰지 말고,
+      Babel 이 도우미 함수를 끼워 넣는 문법(전개 · 구조분해 · typeof · 클래스)도 쓰지 않는다.
+   표시는 style 과 data-gf* 속성으로만 남긴다 → GS.cleanHtml 이 저장할 때 지운다 (gedPageClean).
+   -------------------------------------------------------------------- */
+
+/* 쪽 나누기가 남긴 표시를 지운다 */
+function gedPageClean(root){
+  var i,e,L;
+  L=root.querySelectorAll('.qgrid[data-gfgrid]');           // 인쇄창에서 쪽마다 나눠 둔 격자를 하나로 되돌린다
+  for(i=0;i<L.length;i++){e=L[i];while(e.firstChild)e.previousElementSibling.appendChild(e.firstChild);e.parentNode.removeChild(e);}
+  L=root.querySelectorAll('[data-gfpb]');
+  for(i=0;i<L.length;i++){e=L[i];e.style.marginTop='';e.removeAttribute('data-gfpb');if(!e.getAttribute('style'))e.removeAttribute('style');}
+  L=root.querySelectorAll('[data-gffit]');
+  for(i=0;i<L.length;i++){e=L[i];e.style.removeProperty('--fit');e.removeAttribute('data-gffit');if(!e.getAttribute('style'))e.removeAttribute('style');}
+  L=root.querySelectorAll('[data-gfw]');
+  for(i=0;i<L.length;i++){e=L[i];e.style.maxWidth=e.getAttribute('data-gfw');e.removeAttribute('data-gfw');if(!e.getAttribute('style'))e.removeAttribute('style');}
+  L=root.querySelectorAll('[data-gftx]');
+  for(i=0;i<L.length;i++){e=L[i];e.style.fontSize=e.getAttribute('data-gftx');e.removeAttribute('data-gftx');if(!e.getAttribute('style'))e.removeAttribute('style');}
+  L=root.querySelectorAll('[data-gfmini]');
+  for(i=0;i<L.length;i++)L[i].removeAttribute('data-gfmini');
+  L=root.querySelectorAll('[data-gfsplit]');
+  for(i=0;i<L.length;i++)L[i].removeAttribute('data-gfsplit');
+}
+
+/* sheet : .gsheet.a4 요소.  opts.fit=false → 글자를 줄이지 않고 자르기만 한다 · opts.split → 2단 격자를 쪽마다 나눈다(인쇄창)
+   돌려주는 값 {pages, shrunk:[개념 등 줄인 비율], cut:자른 카드 수} */
+function gedPageFit(sheet,opts,clean){
+  opts=opts||{};
+  clean(sheet);
+  sheet.style.minHeight='';
+  var PH=1122.52,GAP=16,MT=45.35,BODY=1027;        // A4 세로 297mm · 화면의 쪽 사이 틈 · 위 여백 12mm · 본문 273mm(1031.8px)에서 조금 뺀 값
+  var MIN=0.72,Z=sheet.getBoundingClientRect().width/793.7||1;
+  var res={pages:1,shrunk:[],cut:0},page=0;
+  function box(e){var r=e.getBoundingClientRect(),s=sheet.getBoundingClientRect();return{t:(r.top-s.top)/Z,b:(r.bottom-s.top)/Z,w:r.width/Z,h:r.height/Z};}
+  function shown(e){return e.getClientRects().length>0;}
+  function limit(){return page*(PH+GAP)+MT+BODY;}
+  function start(){return page*(PH+GAP)+MT;}
+  /* 요소를 다음 쪽 맨 위로 내린다 (같은 줄의 카드는 함께) */
+  function push(list){
+    page++;
+    var k,i,e,m;
+    for(i=0;i<list.length;i++){
+      e=list[i];e.setAttribute('data-gfpb','1');
+      for(k=0;k<3;k++){m=start()-box(e).t;if(Math.abs(m)<0.4)break;
+        e.style.marginTop=((parseFloat(e.style.marginTop)||(k?0:parseFloat(getComputedStyle(e).marginTop))||0)+m)+'px';}
+    }
+  }
+  /* 카드의 글자를 f 배, 그림을 g 배로 */
+  function scale(card,f,g){
+    var S=card.querySelectorAll('svg'),i,s,w;
+    if(!card.hasAttribute('data-gffit')){
+      for(i=0;i<S.length;i++){s=S[i];if(s.closest('.katex')||!shown(s))continue;s.setAttribute('data-gf0',box(s).w);}
+      card.setAttribute('data-gffit','1');
+    }
+    card.style.setProperty('--fit',f);
+    for(i=0;i<S.length;i++){s=S[i];w=s.getAttribute('data-gf0');if(!w)continue;
+      if(!s.hasAttribute('data-gfw'))s.setAttribute('data-gfw',s.style.maxWidth||'');
+      s.style.setProperty('max-width',(w*g)+'px','important');}
+  }
+  function unscale(card){
+    var S=card.querySelectorAll('[data-gfw]'),i;
+    for(i=0;i<S.length;i++){S[i].style.maxWidth=S[i].getAttribute('data-gfw');S[i].removeAttribute('data-gfw');}
+    card.style.removeProperty('--fit');card.removeAttribute('data-gffit');
+  }
+  /* 카드들이 이 쪽에 들어갈 때까지 줄인다. 글자가 덜 작아지도록 그림을 더 많이 줄인다(제곱 배).
+     figOnly 면 글자는 그대로 두고 그림만 줄인다. min 까지 줄여도 안 되면 원래 크기로 되돌리고 false */
+  function shrink(cards,min,figOnly){
+    var f,i;
+    if(opts.fit===false)return false;
+    for(f=0.98;f>=min-0.001;f-=0.02){
+      for(i=0;i<cards.length;i++)scale(cards[i],figOnly?1:f,figOnly?f:Math.max(0.6,f*f));
+      if(low(cards)<=limit()){if(!figOnly)res.shrunk.push(Math.round(f*100)/100);return true;}
+    }
+    for(i=0;i<cards.length;i++)unscale(cards[i]);
+    return false;
+  }
+  /* 카드 안에서 자를 수 있는 가장 작은 덩어리 */
+  function leaves(el,out){
+    var C=el.children,i,c;
+    for(i=0;i<C.length;i++){c=C[i];if(!shown(c))continue;
+      if(c.tagName==='UL'||c.tagName==='OL'||c.className==='gen'||c.className==='cex'||c.className.indexOf('sol')===0||c.className==='pslot'||c.className==='cslot')leaves(c,out);
+      else if(getComputedStyle(c).display.indexOf('inline')!==0)out.push(c);}
+    return out;
+  }
+  function cut(card){
+    var L=leaves(card,[]),i,b;
+    card.setAttribute('data-gfsplit','1');res.cut++;
+    for(i=0;i<L.length;i++){b=box(L[i]);if(b.b>limit()-14&&b.t>start()+4&&b.h<BODY)push([L[i]]);}
+    while(box(card).b>limit()+4)page++;             // 한 덩어리가 한 쪽보다 길 때
+  }
+
+  /* 1. 칸보다 긴 수식 줄이기 */
+  var T=sheet.querySelectorAll('.tx'),i,j,e,p,w,tw;
+  for(i=0;i<T.length;i++){
+    e=T[i];if(!shown(e))continue;
+    p=e.parentElement;while(p&&p!==sheet&&getComputedStyle(p).display.indexOf('inline')===0)p=p.parentElement;
+    if(!p)continue;
+    w=p.getBoundingClientRect().width/Z-parseFloat(getComputedStyle(p).paddingLeft)-parseFloat(getComputedStyle(p).paddingRight);
+    if(p.className.indexOf('ch')===0)w-=30;
+    tw=e.getBoundingClientRect().width/Z;
+    if(tw>w+1&&w>40){e.setAttribute('data-gftx',e.style.fontSize||'');e.style.fontSize=Math.max(0.5,w/tw*0.98).toFixed(3)+'em';}
+  }
+
+  /* 2. 덩어리 목록 : 제목은 뒤 카드에 붙인다. cards = 줄일 수 있는 카드, els = 맨 앞 요소(들) */
+  var chunks=[],cur=null,force=false;
+  function add(els,kind){
+    if(!cur){cur={first:els,cards:[],last:els,force:force};force=false;}
+    cur.last=els;
+    if(kind==='card'){cur.cards=els;cur.concept=els[0].className.indexOf('concept')>=0||els[0].className.indexOf(' ex')>=0;chunks.push(cur);cur=null;}
+  }
+  function walk(el){
+    var C=el.children,k,c,row,q;
+    for(k=0;k<C.length;k++){
+      c=C[k];
+      if(c.className==='pgbreak'){force=true;continue;}
+      if(!shown(c)||c.className.indexOf('noprint')>=0)continue;
+      if(c.className.indexOf('qgrid')>=0){
+        for(j=0;j<c.children.length;){row=[c.children[j]];q=box(row[0]).t;j++;
+          while(j<c.children.length&&Math.abs(box(c.children[j]).t-q)<2){row.push(c.children[j]);j++;}
+          add(row,'card');}
+      }else if(/^card( |$)/.test(c.className))add([c],'card');
+      else if(c.tagName==='DIV'&&!c.className)walk(c);
+      else add([c],'head');
+    }
+  }
+  walk(sheet);
+  if(cur)chunks.push(cur);
+
+  /* 3. 앞에서부터 쪽에 담는다 */
+  function low(els){var m=0,k;for(k=0;k<els.length;k++)m=Math.max(m,box(els[k]).b+(els[k].parentElement.className.indexOf('qgrid')>=0?13:0));   // 격자 안 카드는 아래 여백이 남아 빈 쪽을 만들 수 있다
+   return m;}
+  var c,only,prev=null,solo=false;                  // solo : prev 가 이 쪽의 첫 문항이다
+  for(i=0;i<chunks.length;i++){
+    c=chunks[i];
+    only=i===0;                                     // 이 쪽에 앞선 카드가 없다 (제목·이름 칸뿐)
+    if(c.force&&i>0){push(c.first);only=true;}
+    if(low(c.last)<=limit()){solo=only;prev=c;continue;}
+    if(!only){
+      /* 안내 상자 + 첫 개념은 1쪽에 함께 넣어 본다. 그 밖의 개념·예제는 살짝(90%까지) 줄여 들어가면 넣는다 */
+      if(c.concept&&i===1&&page===0&&prev&&prev.cards[0]&&prev.cards[0].className.indexOf('intro')>=0){
+        /* 그래도 안 들어가면 안내 상자를 한 줄로 접고 개념을 1쪽에서 시작한다 (개념이 2쪽으로 밀리면 1쪽이 거의 비므로) */
+        if(!shrink([prev.cards[0]].concat(c.cards),0.8)){
+          if(opts.fit!==false)prev.cards[0].setAttribute('data-gfmini','1');
+          if(low(c.last)>limit()&&!shrink(c.cards,MIN))cut(c.cards[0]);
+        }
+        solo=true;prev=c;continue;}
+      else if(c.concept&&shrink(c.cards,0.9)){prev=c;continue;}
+      /* 그림이 큰 문항이 한 쪽에 하나씩만 놓이지 않게, 그림만 줄여(70%까지) 두 문항을 한 쪽에 넣어 본다 */
+      else if(!c.concept&&solo&&prev&&!prev.concept&&!prev.cards[0].hasAttribute('data-gffit')&&shrink(prev.cards.concat(c.cards),0.7,true)){solo=false;prev=c;continue;}
+      push(c.first);solo=true;
+      if(low(c.last)<=limit()){prev=c;continue;}
+    }
+    if(c.cards.length&&!shrink(c.cards,MIN)){
+      if(c.cards.length===1)cut(c.cards[0]);
+      else while(low(c.last)>limit())page++;
+    }
+    prev=c;
+  }
+  res.pages=page+1;
+
+  /* 4. 인쇄창 : 2단 격자를 쪽마다 따로 떼어, 격자 안 쪽 나눔을 지원하지 않는 브라우저에서도 카드가 잘리지 않게 한다 */
+  if(opts.split){
+    var G=sheet.querySelectorAll('.qgrid'),g,kids,ng;
+    for(i=0;i<G.length;i++){
+      g=G[i];kids=[].slice.call(g.children);ng=null;var top=[];
+      for(j=0;j<kids.length;j++)top.push(box(kids[j]).t);      // 옮기기 전에 자리를 재어 둔다
+      for(j=0;j<kids.length;j++){
+        if(j>0&&kids[j].hasAttribute('data-gfpb')&&top[j]>top[j-1]+2){
+          e=g.cloneNode(false);e.setAttribute('data-gfgrid','1');e.setAttribute('data-gfpb','1');
+          (ng||g).parentNode.insertBefore(e,(ng||g).nextSibling);ng=e;
+        }
+        if(ng)ng.appendChild(kids[j]);
+      }
+    }
+    G=sheet.querySelectorAll('.qgrid[data-gfgrid]>[data-gfpb]');
+    for(i=0;i<G.length;i++)G[i].setAttribute('data-gfin','1');   // 쪽 나눔은 격자가 맡는다
+  }
+  T=sheet.querySelectorAll('[data-gf0]');for(i=0;i<T.length;i++)T[i].removeAttribute('data-gf0');
+  sheet.style.minHeight=((page+1)*(PH+GAP)-GAP)+'px';
+  return res;
+}
+
+
 // ========== js\worksheet\gedCore.js ==========
 // === js/worksheet/gedCore.js ===
 /* =====================================================================
@@ -6135,7 +6336,46 @@ var GS=(function(){
     const sel=window.getSelection();if(!sel||!sel.rangeCount||editHost(sel.anchorNode)!==host)return false;
     document.execCommand('styleWithCSS',false,true);document.execCommand(cmd,false,val);return true;
   }
-  function sizeStep(host,dir){
+  /* 배율 v(1 = 이 칸의 보통 크기)로 바로 맞추기 — 도구막대 [글자 크기] 칸 */
+  function setSize(host,v){return sizeStep(host,0,v);}
+  /* 문단 정렬 : 커서(선택)가 걸친 문단의 text-align 을 직접 바꾼다.
+     execCommand('justifyCenter') 는 <p> 안에 <div> 를 넣는데, 저장한 글을 다시 열면 브라우저가 <p> 를 먼저 닫아 문단이 깨진다. */
+  function setAlign(root,a){
+    const sel=window.getSelection();if(!sel||!sel.rangeCount)return false;
+    const h=editHost(sel.anchorNode);if(!h||!root||!root.contains(h))return false;
+    const block=e=>!getComputedStyle(e).display.startsWith('inline');
+    const up=n=>{let e=n.nodeType===1?n:n.parentElement;while(e&&e!==h&&(!block(e)||e.closest('.tx')))e=e.parentElement;return e;};
+    const r=sel.getRangeAt(0),set=new Set([up(r.startContainer),up(r.endContainer)]);
+    if(!sel.isCollapsed){const w=document.createTreeWalker(h,NodeFilter.SHOW_TEXT);let t;while((t=w.nextNode()))if(t.data.trim()&&r.intersectsNode(t))set.add(up(t));}
+    if(set.has(h)){set.delete(h);document.execCommand('styleWithCSS',false,true);document.execCommand({left:'justifyLeft',center:'justifyCenter',right:'justifyRight'}[a]);}   // 문단으로 싸이지 않은 글
+    set.forEach(e=>{if(e)e.style.textAlign=a;});
+    fireInput(h);return true;
+  }
+  function setFont(root,f){return fmt(root,'fontName',f);}
+  /* ── 되돌리기 · 다시 하기 ──
+     서식 도구 중에는 화면 요소를 직접 바꾸는 것(수식·글자 크기)이 있어 브라우저 되돌리기가 꼬인다. 편집 칸마다 저장용 HTML 을 쌓아 둔다. */
+  const HIST=new WeakMap();
+  const caretOf=host=>{const s=window.getSelection();if(!s||!s.rangeCount||!host.contains(s.focusNode))return null;
+    const r=document.createRange();r.selectNodeContents(host);r.setEnd(s.focusNode,s.focusOffset);return r.toString().length;};
+  function caretTo(host,n){
+    const w=document.createTreeWalker(host,NodeFilter.SHOW_TEXT);let t,left=n,last=null;
+    while((t=w.nextNode())){if(t.parentElement.closest('.tx')){left-=t.length;continue;}last=t;if(left<=t.length){break;}left-=t.length;}
+    if(!last)return;const r=document.createRange();r.setStart(last,Math.max(0,Math.min(left,last.length)));r.collapse(true);
+    const s=window.getSelection();s.removeAllRanges();s.addRange(r);}
+  function histFocus(host){const h=HIST.get(host),now=cleanHtml(host);if(!h||h.cur!==now)HIST.set(host,{u:[],r:[],cur:now,at:0,pos:0});}
+  function histInput(host,html){
+    const h=HIST.get(host);if(!h||h.busy||h.cur===html)return;
+    const t=Date.now();if(t-h.at>600||!h.u.length){h.u.push([h.cur,h.pos]);if(h.u.length>80)h.u.shift();}
+    h.at=t;h.r=[];h.cur=html;h.pos=caretOf(host);
+  }
+  function undo(host,redo){
+    const h=host&&HIST.get(host);if(!h)return false;
+    const from=redo?h.r:h.u,to=redo?h.u:h.r;if(!from.length)return false;
+    to.push([h.cur,caretOf(host)]);const[html,pos]=from.pop();
+    host.innerHTML=html;h.cur=html;h.at=0;h.pos=pos;renderTex(host);caretTo(host,pos==null?1e9:pos);
+    h.busy=true;fireInput(host);h.busy=false;return true;
+  }
+  function sizeStep(host,dir,exact){
     const sel=window.getSelection();if(!sel||!sel.rangeCount||editHost(sel.anchorNode)!==host)return false;
     if(sel.isCollapsed&&sel.modify){sel.modify('move','backward','word');sel.modify('extend','forward','word');}   // 커서만 있으면 그 낱말
     if(sel.isCollapsed)return false;
@@ -6145,8 +6385,8 @@ var GS=(function(){
     const cur=(parseFloat(getComputedStyle(an).fontSize)||basePx)/basePx;
     let i=0,best=1e9;SIZE_STEPS.forEach((v,k)=>{const d=Math.abs(v-cur);if(d<best){best=d;i=k;}});
     const j=Math.max(0,Math.min(SIZE_STEPS.length-1,i+dir));
-    if(j===i&&Math.abs(SIZE_STEPS[i]-cur)<0.02)return true;      // 더 키우거나 줄일 수 없는 끝
-    const target=SIZE_STEPS[j]*basePx;
+    if(!exact&&j===i&&Math.abs(SIZE_STEPS[i]-cur)<0.02)return true;      // 더 키우거나 줄일 수 없는 끝
+    const target=(exact||SIZE_STEPS[j])*basePx;
     document.execCommand('styleWithCSS',false,false);
     document.execCommand('fontSize',false,'7');
     const spans=[...host.querySelectorAll('font[size="7"]')].map(f=>{
@@ -6169,6 +6409,7 @@ var GS=(function(){
   function editKey(e){
     const mod=e.ctrlKey||e.metaKey;if(!mod)return;
     const host=e.currentTarget,c=e.code;
+    if(!e.altKey&&(c==='KeyZ'||c==='KeyY')){e.preventDefault();undo(host,c==='KeyY'||e.shiftKey);return;}
     if(!e.altKey&&!e.shiftKey&&(c==='BracketRight'||c==='BracketLeft')){e.preventDefault();sizeStep(host,c==='BracketRight'?1:-1);return;}
     if(e.altKey&&!e.shiftKey){
       const dg={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Digit5:4,Digit6:5}[c];
@@ -6179,7 +6420,7 @@ var GS=(function(){
     if(e.shiftKey&&!e.altKey&&c==='KeyX'){e.preventDefault();execIn(host,'strikeThrough');}
   }
   /* 저장할 HTML : 수식은 LaTeX(data-tex)만 두고 그려진 KaTeX 조각은 뺀다 (불러올 때 다시 그린다 → 용량이 크게 줄어든다) */
-  function cleanHtml(host){const c=host.cloneNode(true);c.querySelectorAll('.tx[data-tex]').forEach(t=>{t.textContent='';});return c.innerHTML;}
+  function cleanHtml(host){const c=host.cloneNode(true);gedPageClean(c);c.querySelectorAll('.tx[data-tex]').forEach(t=>{t.textContent='';});return c.innerHTML;}
 
   /* 붙여넣기는 글자만 (다른 사이트의 글꼴·색이 따라오지 않게) */
   function plainPaste(e){e.preventDefault();const t=e.clipboardData.getData('text/plain');if(t)document.execCommand('insertText',false,t);}
@@ -6309,10 +6550,23 @@ var GS=(function(){
     return h;
   }
 
+  /* 종이에 찍힐 때의 크기 규칙 — 인쇄(@media print)와 화면의 A4 보기(.gsheet.a4)가 똑같이 써야 쪽 나눈 자리가 맞는다.
+     글자는 화면 24px → 종이 21px(약 16pt). [전체 글자]를 바꾸면 종이에서도 같은 비율로 바뀐다. */
+  const layoutCSS=g=>`
+  ${g}{font-size:calc(var(--fs)*.875)!important}
+  ${g} .pgbreak,${g} .ctrl,${g} .noprint{display:none!important}
+  ${g} h1{font-size:1.5em!important}
+  ${g} .fig svg{max-width:440px!important}
+  ${g} .card{padding-left:12px!important;padding-right:12px!important}
+  ${g}.cols2 .qgrid{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;column-gap:6px!important}   /* 좌우 배치 : 칸 사이 간격 좁게 */
+  ${g}.cols2 .qgrid .card{padding-left:9px!important;padding-right:9px!important}
+  ${g}.cols2 .qgrid .fig svg{max-width:300px!important}
+  ${g}.cols2 .qgrid .fig.kpfig svg{max-width:300px!important}   /* 2단 · 한 쪽에 4문항이 꽉 차는 크기 */`;
+
   /* 학습지 시트 CSS (.gsheet 스코프) — 미리보기와 인쇄창이 같이 쓴다 */
   const SHEET_CSS=`
-.gsheet{--fs:24px;--ink:#111;--navy:#123a6b;--red:#c0272d;--band:#eef3fa;
-  font-family:'Jua','Gaegu','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:var(--fs);line-height:1.7;color:var(--ink);
+.gsheet{--fs:24px;--lh:1.7;--ink:#111;--navy:#123a6b;--red:#c0272d;--band:#eef3fa;
+  font-family:var(--ff,'Jua','Gaegu','Apple SD Gothic Neo','Malgun Gothic',sans-serif);font-size:var(--fs);line-height:var(--lh,1.7);color:var(--ink);
   background:#fff;padding:36px 34px 50px;box-shadow:0 6px 26px rgba(0,0,0,.18);max-width:1040px;margin:0 auto;box-sizing:border-box;word-break:keep-all}
 .gsheet *{box-sizing:border-box}
 .gsheet h1{font-size:1.55em;margin:0 0 6px;color:var(--navy);line-height:1.35;font-weight:400}
@@ -6322,8 +6576,12 @@ var GS=(function(){
 .gsheet h3{font-size:.92em;margin:20px 0 8px;color:var(--navy);font-weight:400}
 .gsheet .namebox{display:flex;gap:24px;border:3px solid var(--ink);border-radius:14px;padding:10px 20px;margin-bottom:22px;font-size:.85em}
 .gsheet .namebox span{flex:1}
-.gsheet .card{position:relative;border:3px solid var(--ink);border-radius:16px;padding:16px 20px 18px;margin:16px 0;background:#fff;page-break-inside:avoid;break-inside:avoid}
-.gsheet .card.concept{border-color:var(--navy);background:var(--band);font-size:calc(var(--cs,1)*1em)}   /* [개념 글자] --cs 배율 */
+.gsheet .card{position:relative;border:3px solid var(--ink);border-radius:16px;padding:16px 20px 18px;margin:16px 0;background:#fff;font-size:calc(var(--fit,1)*1em);page-break-inside:avoid;break-inside:avoid}
+.gsheet .card.concept{border-color:var(--navy);background:var(--band);font-size:calc(var(--cs,1)*var(--fit,1)*1em)}   /* [개념 글자] --cs 배율 · --fit 은 쪽 맞춤이 넣는 배율(gedPager.js) */
+.gsheet .card.concept[data-gffit]{padding:9px 18px 10px;margin-top:10px;margin-bottom:10px;line-height:calc(var(--lh,1.7)*.92)}   /* 1쪽에 맞춰 줄일 때는 글자보다 빈 자리를 먼저 줄인다 */
+.gsheet .card.intro[data-gfmini]{padding:7px 18px;margin:8px 0;font-size:.82em}   /* 안내를 한 줄로 접은 모양 (gedPager.js) */
+.gsheet .card.intro[data-gfmini] .cap,.gsheet .card.intro[data-gfmini] li+li{display:none}
+.gsheet .card.intro[data-gfmini] ul{margin:0;padding:0;list-style:none}.gsheet .card.intro[data-gfmini] li{margin:0}
 .gsheet .card.ex{border-color:var(--navy);background:#fbfcff}
 .gsheet .cap{display:inline-block;background:var(--navy);color:#fff;padding:2px 16px;border-radius:999px;font-size:.68em;margin-bottom:8px}
 .gsheet .card.concept ul{margin:6px 0 0;padding-left:1.2em}
@@ -6363,6 +6621,9 @@ var GS=(function(){
 .gsheet.noans .ansOnly{display:none!important}
 .gsheet.open .choices,.gsheet.open .ansIdx{display:none!important}
 .gsheet .tx{white-space:nowrap}
+/* 루트(√) 기호도 svg 다 — 그림용 규칙(height:auto · margin · max-width)이 닿으면 루트가 사라지므로 KaTeX 원래 값으로 되돌린다 */
+.gsheet .katex{line-height:1.2!important}   /* 앱 화면(1.25)과 인쇄창(1.2)의 줄 높이를 맞춰야 쪽 나눈 자리가 같다 */
+.gsheet .katex svg{display:block!important;max-width:none!important;height:inherit!important;width:100%!important;margin:0!important}
 /* [숫자·수식 크기] : --ms 배율. 수식(KaTeX)과 글 속 맨 숫자(.nm)가 같이 커진다 */
 .gsheet .katex{font-size:calc(var(--ms,1)*1.05em)!important}
 .gsheet .nm{font-size:calc(var(--ms,1)*1em);line-height:1}
@@ -6370,7 +6631,7 @@ var GS=(function(){
 .gsheet .qgrid>.card,.gsheet .card .gen{min-width:0;max-width:100%}
 .gsheet .choices .cs svg,.gsheet .fig-svg{max-width:100%!important;height:auto}
 .gsheet .qtext,.gsheet .choices{overflow-wrap:anywhere}
-.gsheet.cols2 .qgrid .card{font-size:.8em;padding:12px 14px 14px}
+.gsheet.cols2 .qgrid .card{font-size:calc(var(--fit,1)*.8em);padding:12px 14px 14px}
 /* 2단은 칸이 좁아서 수식이 칸을 넘기 쉽다 — 숫자·수식 배율은 2단 안에서 1.15배까지만 키운다(식이 잘리지 않게) */
 .gsheet.cols2 .qgrid .katex{font-size:calc(min(var(--ms,1),1.15)*1.05em)!important}
 .gsheet.cols2 .qgrid .nm{font-size:calc(min(var(--ms,1),1.15)*1em)}
@@ -6396,31 +6657,44 @@ var GS=(function(){
 .gsheet .kpcap{font-size:.7em;text-align:center;margin-top:2px;line-height:1.4}
 .gsheet .kpw{margin:8px 0 2px;font-size:calc(var(--qs,1)*.92em)}
 .gsheet.cols2 .qgrid .fig.kpfig svg{max-width:330px!important}   /* 네임펜으로 동그라미 칠 그림이라 다른 유형보다 크게 */
+${layoutCSS('.gsheet.a4')}
+/* 화면에서 A4 쪽 모양 : 흰 종이 297mm + 회색 틈 16px 이 되풀이된다. 숫자는 gedPager.js 의 PH·GAP·MT 와 같아야 한다 */
+.gsheet.a4{width:793.7px!important;max-width:none!important;margin:0 auto!important;padding:45.35px 26.45px!important;box-shadow:none!important;
+  background:repeating-linear-gradient(180deg,#fff 0,#fff 1122.52px,#9aa5b5 1122.52px,#9aa5b5 1138.52px)}
 @media print{
-  /* 쪽 나눔은 표시 다음 제목에 건다. 표시 자체에 break-after 를 걸면, 1쪽이 꽉 찼을 때 표시가 2쪽으로 밀려 빈 쪽이 생긴다 */
-  .gsheet .pgbreak{display:none}
-  .gsheet.cols2 .qgrid .fig.kpfig svg{max-width:300px!important}   /* 2단 · 한 쪽에 4문항이 꽉 차는 크기 */
-  .gsheet .pgbreak+h3{break-before:page;page-break-before:always;margin-top:0}
-  .gsheet{box-shadow:none!important;margin:0!important;max-width:none!important;width:100%!important;padding:0!important;font-size:clamp(15px,var(--fs),21px)!important}
-  .gsheet .ctrl,.gsheet .noprint{display:none!important}
-  .gsheet h1{font-size:1.5em!important}
-  .gsheet h2{page-break-after:avoid;break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .gsheet .card,.gsheet .sol,.gsheet .ans,.gsheet .cap,.gsheet .qno,
+${layoutCSS('.gsheet')}
+  .gsheet,.gsheet.a4{box-shadow:none!important;margin:0!important;max-width:none!important;width:100%!important;padding:0!important;min-height:0!important;background:#fff!important}
+  .gsheet [data-gfpb]{break-before:page;page-break-before:always;margin-top:0!important}
+  .gsheet .qgrid[data-gfgrid]>[data-gfin]{break-before:auto;page-break-before:auto}
+  .gsheet .pgbreak+h3{break-before:page;page-break-before:always;margin-top:0}   /* 쪽 맞춤을 거치지 않은 경우의 대비 */
+  .gsheet h2,.gsheet h3{page-break-after:avoid;break-after:avoid}
+  .gsheet h2,.gsheet .card,.gsheet .sol,.gsheet .ans,.gsheet .cap,.gsheet .qno,
   .gsheet mark,.gsheet [style*="color"],.gsheet font,.gsheet .cex,.gsheet .ctip,.gsheet .cwarn,.gsheet .kw,.gsheet .cexa{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .gsheet .card{page-break-inside:avoid!important;break-inside:avoid!important}
-  .gsheet .fig svg{max-width:440px!important}
-  .gsheet.cols2 .qgrid{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;column-gap:6px!important}   /* 좌우 배치 : 칸 사이 간격 좁게 */
-  .gsheet.cols2 .qgrid .card{padding-left:9px!important;padding-right:9px!important}
-  .gsheet .card{padding-left:12px!important;padding-right:12px!important}
-  .gsheet.cols2 .qgrid .fig svg{max-width:300px!important}
+  .gsheet .card[data-gfsplit]{page-break-inside:auto!important;break-inside:auto!important}
+  .gsheet .card[data-gfsplit] li,.gsheet .card[data-gfsplit] .cfig,.gsheet .card[data-gfsplit] p{page-break-inside:avoid;break-inside:avoid}
   .gsheet [contenteditable]{outline:none!important}
   .gsheet .card.overridden{box-shadow:none!important}
 }`;
 
+  /* 글꼴 목록 [이름, CSS font-family, 구글 글꼴 주소 조각]. 첫 줄이 기본 글꼴 */
+  const FONTS=[['주아 (기본)','Jua','Jua'],['개구 (손글씨)','Gaegu','Gaegu:wght@400;700'],['고딕','Noto Sans KR','Noto+Sans+KR:wght@400;700'],
+    ['나눔고딕','Nanum Gothic','Nanum+Gothic:wght@400;700'],['명조 (시험지)','Nanum Myeongjo','Nanum+Myeongjo:wght@400;700'],['고운돋움','Gowun Dodum','Gowun+Dodum']];
+  const fontStack=f=>`'${f}','Jua','Malgun Gothic','Apple SD Gothic Neo',sans-serif`;
+  const fontsIn=txt=>FONTS.filter((f,i)=>i<2||String(txt).indexOf(f[1])>=0);
+  const fontHref=list=>'https://fonts.googleapis.com/css2?'+list.map(f=>'family='+f[2]).join('&')+'&display=swap';
+  /* 편집 화면에서 쓸 글꼴을 불러온다 (앱을 켤 때가 아니라 학습지 탭을 열 때 한 번) */
+  function loadFonts(){if(document.getElementById('gs-fonts'))return;const l=document.createElement('link');l.id='gs-fonts';l.rel='stylesheet';l.href=fontHref(FONTS.slice(2));document.head.appendChild(l);}
+  /* 학습지 설정 → .gsheet 의 CSS 변수 */
+  function sheetVars(cfg){
+    const f=FONTS.find(x=>x[1]===cfg.font);
+    return`--fs:${+cfg.fs||24}px;--qs:${+cfg.qs||1};--ms:${+cfg.ms||1};--cs:${+cfg.cs||1};--lh:${+cfg.lh||1.7}`+(f&&f[1]!=='Jua'?`;--ff:${fontStack(f[1])}`:'');
+  }
+
   /* 독립 문서(새 탭 / 인쇄창) 전체 HTML */
   function docHTML(cfg,groups,opts){
     opts=opts||{};
-    const cls=['gsheet',cfg.showAns?'':'noans',cfg.cols2?'cols2':'',cfg.format==='open'?'open':''].filter(Boolean).join(' ');
+    const cls=['gsheet','a4',cfg.showAns?'':'noans',cfg.cols2?'cols2':'',cfg.format==='open'?'open':''].filter(Boolean).join(' ');
     const title=esc(cfg.title||'고졸 검정고시 수학 · 만능 학습지');
     const bar=`<div id="gsbar" class="noprint">
       <b>${title}</b>
@@ -6430,44 +6704,60 @@ var GS=(function(){
       <span class="g">숫자·수식 <input type="range" id="msRange" min="80" max="200" step="5" value="${Math.round((cfg.ms||1)*100)}"><span id="msVal">${Math.round((cfg.ms||1)*100)}%</span></span>
       <button id="btnAns" class="${cfg.showAns?'on':''}">${cfg.showAns?'정답 숨기기':'정답 보이기'}</button>
       <button id="btnCols" class="${cfg.cols2?'on':''}">실전문제 2단</button>
+      <button id="btnFit" class="${cfg.fit!==false?'on':''}">1쪽 맞춤</button>
+      <span class="g">총 <span id="pgN">-</span>쪽</span>
       <button id="btnPrint">🖨️ 인쇄 / PDF 저장</button>
-      <span class="hint">인쇄창에서 "PDF로 저장"을 고르면 PDF 파일로 남길 수 있습니다.</span>
+      <span class="hint">아래 흰 종이 한 장이 인쇄 한 쪽입니다. 인쇄창에서 "PDF로 저장"을 고르면 PDF 파일이 됩니다.</span>
     </div>`;
     const script=`
-      var sh=document.querySelector('.gsheet');
-      function rt(){if(!window.katex){setTimeout(rt,150);return;}document.querySelectorAll('.tx[data-tex]').forEach(function(el){try{katex.render(el.dataset.tex,el,{throwOnError:false});}catch(e){el.textContent=el.dataset.tex;}});${opts.autoPrint?'setTimeout(function(){window.print();},500);':''}}
-      rt();
-      document.getElementById('fsRange').oninput=function(e){sh.style.setProperty('--fs',e.target.value+'px');document.getElementById('fsVal').textContent=e.target.value+'px';};
-      document.getElementById('qsRange').oninput=function(e){sh.style.setProperty('--qs',e.target.value/100);document.getElementById('qsVal').textContent=e.target.value+'%';};
-      document.getElementById('csRange').oninput=function(e){sh.style.setProperty('--cs',e.target.value/100);document.getElementById('csVal').textContent=e.target.value+'%';};
-      document.getElementById('msRange').oninput=function(e){sh.style.setProperty('--ms',e.target.value/100);document.getElementById('msVal').textContent=e.target.value+'%';};
-      document.getElementById('btnAns').onclick=function(){var on=sh.classList.toggle('noans');this.classList.toggle('on',!on);this.textContent=on?'정답 보이기':'정답 숨기기';};
-      document.getElementById('btnCols').onclick=function(){var on=sh.classList.toggle('cols2');this.classList.toggle('on',on);};
-      document.getElementById('btnPrint').onclick=function(){window.print();};`;
+      var sh=document.querySelector('.gsheet'),fitOn=${cfg.fit!==false},tm=0;
+      var clean=${gedPageClean.toString()};
+      var pageFit=${gedPageFit.toString()};
+      function fit(){try{var r=pageFit(sh,{fit:fitOn,split:true},clean);document.getElementById('pgN').textContent=r.pages;window.gsPages=r;}catch(e){clean(sh);sh.style.minHeight='';if(window.console)console.error(e);}}
+      function later(){clearTimeout(tm);tm=setTimeout(fit,120);}
+      function wait(ms){return new Promise(function(ok){setTimeout(ok,ms);});}
+      /* 수식 → 글꼴 → 쪽 나누기 → 인쇄 순서를 지킨다. 글꼴이 오기 전에 인쇄하면 수식 기호가 비거나 다른 글꼴로 찍힌다 */
+      function katexOf(){try{return window.katex||(window.opener&&window.opener.katex);}catch(e){return window.katex;}}
+      async function ready(){
+        for(var i=0;i<70&&!katexOf();i++)await wait(150);
+        var K=katexOf();
+        document.querySelectorAll('.tx[data-tex]').forEach(function(el){if(!K){el.textContent=el.dataset.tex;return;}try{K.render(el.dataset.tex,el,{throwOnError:false});}catch(e){el.textContent=el.dataset.tex;}});
+        if(document.fonts){for(var k=0;k<3;k++){sh.getBoundingClientRect();await Promise.race([document.fonts.ready,wait(8000)]);await wait(30);}}
+        fit();
+      }
+      window.gsReady=ready();
+      ${opts.autoPrint?'window.gsReady.then(function(){return wait(200);}).then(function(){window.print();});':''}
+      function range(id,out,v,unit,k){document.getElementById(id).oninput=function(e){sh.style.setProperty(v,k?e.target.value/k:e.target.value+'px');document.getElementById(out).textContent=e.target.value+unit;later();};}
+      range('fsRange','fsVal','--fs','px',0);range('qsRange','qsVal','--qs','%',100);range('csRange','csVal','--cs','%',100);range('msRange','msVal','--ms','%',100);
+      document.getElementById('btnAns').onclick=function(){var on=sh.classList.toggle('noans');this.classList.toggle('on',!on);this.textContent=on?'정답 보이기':'정답 숨기기';fit();};
+      document.getElementById('btnCols').onclick=function(){clean(sh);var on=sh.classList.toggle('cols2');this.classList.toggle('on',on);fit();};
+      document.getElementById('btnFit').onclick=function(){fitOn=!fitOn;this.classList.toggle('on',fitOn);fit();};
+      document.getElementById('btnPrint').onclick=function(){window.gsReady.then(function(){window.print();});};`;
+    const body=bodyHTML(cfg,groups);
     return`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<link href="${fontHref(fontsIn((cfg.font||'')+body))}" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"><${'/'}script>
 <style>
-html,body{margin:0;padding:0;background:#dfe4ea}
+html,body{margin:0;padding:0;background:#9aa5b5}
 #gsbar{position:sticky;top:0;z-index:50;background:#123a6b;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:15px;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif}
 #gsbar b{font-size:17px;margin-right:6px}
 #gsbar button{font-family:inherit;font-size:15px;padding:7px 14px;border:0;border-radius:10px;background:#ffd45e;color:#123a6b;cursor:pointer;font-weight:700}
 #gsbar button.on{background:#8ef0b0}
 #gsbar .g{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);padding:5px 12px;border-radius:10px}
 #gsbar .hint{font-size:13px;opacity:.85}
-.wrap{padding:22px 12px 80px}
+.wrap{padding:16px 0 60px;overflow-x:auto}
 ${SHEET_CSS}
-@media print{@page{size:A4;margin:12mm 7mm}html,body{background:#fff!important}#gsbar{display:none!important}.wrap{padding:0}}
-</style></head><body>${bar}<div class="wrap"><div class="${cls}" style="--fs:${cfg.fs||24}px;--qs:${cfg.qs||1};--ms:${cfg.ms||1};--cs:${cfg.cs||1}">${bodyHTML(cfg,groups)}</div></div>
+@media print{@page{size:A4;margin:12mm 7mm}html,body{background:#fff!important}#gsbar{display:none!important}.wrap{padding:0;overflow:visible}}
+</style></head><body>${bar}<div class="wrap"><div class="${cls}" style="${sheetVars(cfg)}">${body}</div></div>
 <script>${script}<${'/'}script></body></html>`;
   }
 
   return{nf,par,xm,ym,tail,esc,tex,pr,rnd,pick,nz,CIRC,isInt,sqrtTex,sqrtTxt,shuffle,shuffleWith,mulberry,term,poly,
     numChoices,stepChoices,pickChoices,coordChoices,choicesHTML,
-    planeSVG,keyPointSVG,PGBREAK,synthSVG,numlineSVG,divSVG,mapSVG,vennSVG,renderTex,mathDialog,fmt,openMath,mathClick,mdShortcut,plainPaste,editKey,sizeStep,cleanHtml,EDIT_COLORS,EDIT_HL,markKw,conceptHTML,conceptMode,probHTML,bodyHTML,docHTML,SHEET_CSS,
+    planeSVG,keyPointSVG,PGBREAK,synthSVG,numlineSVG,divSVG,mapSVG,vennSVG,renderTex,mathDialog,fmt,openMath,mathClick,mdShortcut,plainPaste,editKey,sizeStep,cleanHtml,FONTS,fontStack,loadFonts,sheetVars,setSize,setAlign,setFont,histFocus,histInput,undo,EDIT_COLORS,EDIT_HL,markKw,conceptHTML,conceptMode,probHTML,bodyHTML,docHTML,SHEET_CSS,
     NAVY,RED,GREEN,GREY};
 })();
 
@@ -9621,7 +9911,7 @@ function SessionPrintModal({log,studentName,studentId,onClose}){
       const inner=isDisplay?token.slice(2,-2).trim():token.slice(1,-1);
       try{
         const rendered=window.katex
-          ?window.katex.renderToString(inner,{throwOnError:false,displayMode:isDisplay,strict:false,output:'mathml'})
+          ?window.katex.renderToString(inner,{throwOnError:false,displayMode:isDisplay,strict:false})
           :isDisplay?`<div style="font-style:italic;text-align:center;margin:.4em 0">${esc(inner)}</div>`:`<em>${esc(inner)}</em>`;
         result.push(isDisplay?`<div style="text-align:center;margin:.4em 0">${rendered}</div>`:rendered);
       }catch(e){
@@ -9636,77 +9926,28 @@ function SessionPrintModal({log,studentName,studentId,onClose}){
   const doPrint=(mode='teacher')=>{
     const isStudent=mode==='student';
     const cols=printCols||1;
-    const pw=window.open('','_blank','width=900,height=1200');
-    if(!pw){alert('팝업이 차단되어 있습니다. 팝업을 허용한 후 다시 시도해주세요.');return;}
     const isLarge=mode==='teacher-large'||mode==='student';
     const showSol=!isStudent;
     const docTitle=isStudent?'검정고시 연습 문제지':mode==='teacher-large'?'검정고시 연습 문제·해설지 (큰글씨)':'검정고시 연습 문제·해설지';
-    const pageGroups=[];
-    for(let i=0;i<qs.length;i+=3)pageGroups.push({startIdx:i,items:qs.slice(i,i+3)});
-    const total=pageGroups.length;
-    const sz=isLarge
-      ?{qb:'19px',ch:'17px',qn:'17px',ans:'15px',sol:'14px',meta:'12px',topic:'11px',title:'18px',footer:'12px',cont:'11px'}
-      :{qb:'13px',ch:'12px',qn:'13px',ans:'12px',sol:'11.5px',meta:'11px',topic:'10px',title:'17px',footer:'11px',cont:'10px'};
-    let pages='';
-    for(let pi=0;pi<total;pi++){
-      const{startIdx,items:pqs}=pageGroups[pi];
-      const isLast=pi===total-1;
-      const hdr=pi===0
-        ?`<div class="title-block"><div class="title">${docTitle}</div><div class="meta">${esc((studentName?studentName+' · ':'')+esc(log.type||'연습')+' · '+fmtDate(log.date)+' '+(log.time||''))}</div></div>`
-        :`<div class="cont-hdr">${esc(studentName||'연습')} · ${fmtDate(log.date)} (${pi+1}/${total} 페이지)</div>`;
-      const qsHtml=pqs.map((q,j)=>{
-        const i=startIdx+j;
-        const e=edits[i]||{};
-        const hasFull=q.qFull&&Array.isArray(q.choices);
-        const correct=hasFull?q.choices[q.answerIdx]:(q.cAns||'');
-        const choHtml=hasFull
-          ?isStudent
-            ?`<div class="choices">${q.choices.map((c,jj)=>`<div class="ch">${esc(ORD[jj]+' '+c)}</div>`).join('')}</div>`
-            :`<div class="choices">${q.choices.map((c,jj)=>`<div class="${jj===q.answerIdx?'ch ok':'ch'}">${esc(ORD[jj]+' '+c)}${jj===q.answerIdx?' ✓':''}</div>`).join('')}</div>`
-          :'';
-        const solText=e.solText||'';
-        const solHtml=(showSol&&solText)?`<div class="sol"><span class="sol-hd">📖 풀이 과정</span><div style="line-height:1.8">${renderMathHtml(solText).replace(/\n/g,'<br>')}</div></div>`:'';
-        const commentHtml=(showSol&&e.comment)?`<div class="teacher-comment"><span class="tc-hd">👨‍🏫 선생님 코멘트</span><div style="line-height:1.8">${renderMathHtml(e.comment).replace(/\n/g,'<br>')}</div></div>`:'';
-        const qrHtml=isStudent?'':` <span class="qr ${q.isOk?'ok':'fail'}">${q.isOk?'O':'X'}</span>`;
-        const uHtml=(showSol&&!q.isOk&&q.uAns)?` <span class="u-ans">(내 답: ${esc(q.uAns)})</span>`:'';
-        const ansHtml=isStudent?'':`<div class="ans">정답: ${esc(hasFull?ORD[q.answerIdx]+' ':'')}${esc(correct)}${uHtml}</div>`;
-        const topicHtml=(showSol&&q.topic)?`<div class="topic">[${esc(q.topic)}]${q.examSource?' · 📌 '+esc(q.examSource):''}</div>`:'';
-        const graphSvg=q.graph?graphToSvgString(q):'';
-        const graphHtml=graphSvg?`<div style="text-align:center;margin:4px 0 6px">${graphSvg}</div>`:'';
-        return`<div class="question"><div class="q-head"><span class="qn">${i+1}.</span><span class="qb">${esc(hasFull?q.qFull:q.qTxt)}</span>${qrHtml}</div>${topicHtml}${graphHtml}${choHtml}${ansHtml}${solHtml}${commentHtml}</div>`;
-      }).join('');
-      pages+=`<div class="${isLast?'page':'page pb'}">${hdr}${qsHtml}${isLast?'<div class="footer">— 태청야학 수학 학습 도우미 —</div>':''}</div>`;
-    }
-    pw.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>${docTitle}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css"><style>
-      *{box-sizing:border-box;margin:0;padding:0;}
-      .katex svg{display:inline!important;vertical-align:middle}.katex{line-height:1.2}.katex-display{display:block;text-align:center;margin:.5em 0}
-      body{font-family:'Apple SD Gothic Neo','Malgun Gothic','맑은 고딕',sans-serif;color:#1e293b;background:white;}
-      .page{padding:12mm 15mm;${cols===2?'columns:2;column-gap:24px;':''}}
-      .pb{break-after:page;page-break-after:always;}
-      .title-block{text-align:center;border-bottom:2px solid #1e293b;padding-bottom:10px;margin-bottom:18px;}
-      .title{font-size:${sz.title};font-weight:900;}
-      .meta{font-size:${sz.meta};color:#475569;margin-top:3px;font-weight:700;}
-      .cont-hdr{text-align:right;font-size:${sz.cont};color:#94a3b8;border-bottom:1px solid #e2e8f0;padding-bottom:4px;margin-bottom:14px;}
-      .question{break-inside:avoid;page-break-inside:avoid;margin-bottom:${isLarge?'26px':'20px'};padding-bottom:${isLarge?'18px':'14px'};border-bottom:1px solid #e2e8f0;}
-      .q-head{display:flex;gap:8px;align-items:flex-start;margin-bottom:4px;}
-      .qn{font-weight:900;color:#4f46e5;flex-shrink:0;min-width:22px;font-size:${sz.qn};}
-      .qb{font-weight:700;line-height:1.7;flex:1;font-size:${sz.qb};}
-      .qr{font-weight:900;font-size:${sz.ch};flex-shrink:0;}
-      .qr.ok{color:#16a34a;}.qr.fail{color:#ef4444;}
-      .topic{margin-left:26px;font-size:${sz.topic};color:#64748b;font-weight:700;margin-bottom:3px;}
-      .choices{margin-left:26px;display:grid;grid-template-columns:1fr 1fr;gap:${isLarge?'6px 16px':'2px 14px'};margin:${isLarge?'8px 0':'5px 0'};}
-      .ch{font-size:${sz.ch};color:#374151;line-height:${isLarge?'1.7':'1.5'};}
-      .ch.ok{font-weight:900;color:#15803d;}
-      .ans{margin-left:26px;margin-top:5px;font-size:${sz.ans};font-weight:900;color:#15803d;}
-      .u-ans{color:#ef4444;font-weight:700;margin-left:8px;}
-      .sol{margin-left:26px;margin-top:8px;font-size:${sz.sol};background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:8px 14px;}
-      .sol-hd{font-weight:900;color:#b45309;display:block;margin-bottom:4px;}
-      .teacher-comment{margin-left:26px;margin-top:8px;font-size:${sz.sol};background:#f0fdf4;border:1px solid #86efac;border-radius:6px;padding:8px 14px;}
-      .tc-hd{font-weight:900;color:#166534;display:block;margin-bottom:4px;}
-      .footer{text-align:center;font-size:${sz.footer};color:#94a3b8;margin-top:20px;}
-      @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}.pb{break-after:page;page-break-after:always;}.question{break-inside:avoid;page-break-inside:avoid;}}
-    </style></head><body>${pages}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
-    pw.document.close();
+    const items=qs.map((q,i)=>{
+      const e=edits[i]||{};
+      const hasFull=q.qFull&&Array.isArray(q.choices);
+      const correct=hasFull?q.choices[q.answerIdx]:(q.cAns||'');
+      const long=hasFull&&q.choices.some(c=>String(c).replace(/\s/g,'').length>13);
+      const choHtml=hasFull?`<div class="choices${long?' one':''}">${q.choices.map((c,jj)=>`<div class="choice${!isStudent&&jj===q.answerIdx?' ok':''}">${ORD[jj]} ${paperText(c)}${!isStudent&&jj===q.answerIdx?' ✓':''}</div>`).join('')}</div>`:'';
+      const solText=e.solText||'';
+      /* 풀이 글에 $ 가 없으면(생성기 풀이) 수식 덩어리를 찾아 바꾼다. 선생님이 $ 로 쓴 글은 그대로 읽는다 */
+      const solOf=t=>/\$[^$]+\$|\*\*/.test(t)?renderMathHtml(t).replace(/\n/g,'<br>'):String(t).split('\n').map(x=>`<div>${paperText(x)}</div>`).join('');
+      const solHtml=(showSol&&solText)?`<div class="exp"><b>📖 풀이 과정</b>${solOf(solText)}</div>`:'';
+      const commentHtml=(showSol&&e.comment)?`<div class="exp cm"><b>👨‍🏫 선생님 코멘트</b><div>${renderMathHtml(e.comment).replace(/\n/g,'<br>')}</div></div>`:'';
+      const qrHtml=isStudent?'':` <b style="color:${q.isOk?'#16a34a':'#ef4444'}">${q.isOk?'O':'X'}</b>`;
+      const uHtml=(showSol&&!q.isOk&&q.uAns)?` <span style="color:#ef4444">(내 답: ${paperText(q.uAns)})</span>`:'';
+      const ansHtml=isStudent?'':`<div class="ans" style="color:#15803d">정답: ${hasFull?ORD[q.answerIdx]+' ':''}${paperText(correct)}${uHtml}</div>`;
+      const topicHtml=(showSol&&q.topic)?`<div style="font-size:.72em;color:#64748b;font-weight:700">[${esc(q.topic)}]${q.examSource?' · 📌 '+esc(q.examSource):''}</div>`:'';
+      const graphSvg=paperFig(q,q.graph,()=>graphToSvgString(q));
+      return{html:`<div class="q"><div class="qt"><span class="qnum">${i+1}.</span>${paperText(q.qTex||(hasFull?q.qFull:q.qTxt))}${qrHtml}</div>${topicHtml}${graphSvg?`<div class="fig">${graphSvg}</div>`:''}${choHtml}${ansHtml}${solHtml}${commentHtml}</div>`};
+    });
+    openExamPaper({title:docTitle,cols,fs:isLarge?19:14,items,meta:(studentName?studentName+' · ':'')+(log.type||'연습')+' · '+fmtDate(log.date)+' '+(log.time||'')});
   };
 
   const toggleCorrection=async(i)=>{
@@ -10438,12 +10679,12 @@ function examExtrasHTML(q){
   const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   let h='';
   if(q.boxUnit)h+=`<div style="text-align:right;font-size:12px;margin-top:4px">${esc(q.boxUnit)}</div>`;
-  if(q.box)h+=`<div style="border:1.5px solid #888;padding:8px 12px;margin:6px 0;text-align:center;word-spacing:16px">${esc(q.box)}</div>`;
+  if(q.box)h+=`<div style="border:1.5px solid #888;padding:8px 12px;margin:6px 0;text-align:center;word-spacing:16px">${/^[-−\d.\s,]+$/.test(q.box)?esc(q.box):examHtml(toExamTex(q.box))}</div>`;
   if(q.table){const td='border:1px solid #888;padding:3px 10px;text-align:center';
-    h+=`<table style="border-collapse:collapse;margin:8px auto;font-size:13px">${q.table.head?`<tr>${q.table.head.map(c=>`<th style="${td};background:#eee">${esc(c)}</th>`).join('')}</tr>`:''}`
-      +q.table.rows.map((r,i)=>`<tr>${r.map(c=>`<td style="${td}${q.table.sumRow&&i===q.table.rows.length-1?';background:#eee;font-weight:700':''}">${esc(c)}</td>`).join('')}</tr>`).join('')+'</table>';}
+    h+=`<table style="border-collapse:collapse;margin:8px auto;font-size:13px">${q.table.head?`<tr>${q.table.head.map(c=>`<th style="${td};background:#eee">${examHtml(toExamTex(c))}</th>`).join('')}</tr>`:''}`
+      +q.table.rows.map((r,i)=>`<tr>${r.map(c=>`<td style="${td}${q.table.sumRow&&i===q.table.rows.length-1?';background:#eee;font-weight:700':''}">${examHtml(toExamTex(c))}</td>`).join('')}</tr>`).join('')+'</table>';}
   const g=q.graph;
-  if(g&&g.type==='system_eq')h+=`<div style="margin:6px 0 6px 24px;border-left:2px solid #333;padding-left:10px;line-height:1.7">${g.eqs.map(esc).join('<br>')}</div>`;
+  if(g&&g.type==='system_eq')h+=`<div style="margin:6px 0;text-align:center">${examHtml(`$\\begin{cases}${g.eqs.map(e=>_exRunTex(e)).join('\\\\')}\\end{cases}$`)}</div>`;
   else if(g){const f=examFigSVG(q)||(typeof graphToSVGStr==='function'?graphToSVGStr(g):'');if(f)h+=`<div style="margin:8px auto;max-width:300px">${f}</div>`;}
   return h;
 }
@@ -10751,6 +10992,154 @@ Object.assign(EXAM_FIG,{
     return _sv(400,260,s);
   },
 });
+
+
+// ========== js\ui\examPaper.js ==========
+// === js/ui/examPaper.js ===
+/* --------------------------------------------------------------------
+   시험지 인쇄창 (A4)
+   쓰는 곳 : teacher/worksheet.js (모의고사 문제지) · teacher/wrongNotePanel.js (오답 문제지) · ui/sessionPrint.js (회차 인쇄)
+
+   예전에는 화면마다 인쇄 HTML 을 따로 만들고 문제 글을 평문 그대로 찍었다. 그래서
+     - x² · √ · a/b 가 시험지 모양이 아니었고, 'x<3' 처럼 < 뒤에 글자가 오면 브라우저가 태그로 읽어 글이 사라졌다.
+     - 글꼴이 오기 전에 정해진 시간(0.2~0.9초)만 기다리고 인쇄해 기호가 비었다.
+   이제 여기 한 군데에서 만든다 : 글은 examHtml(KaTeX)로, 쪽은 문항 높이를 재어 나누고, 글꼴이 다 온 뒤에 인쇄한다.
+
+   openExamPaper({title, meta, cols:1|2, fs, showAns, ansToggle, items:[{html, head:true?}], css})
+     head:true 인 줄(분류 제목)은 다음 문항과 떨어지지 않는다. 정답·해설은 class="aonly" 로 감싼다.
+   -------------------------------------------------------------------- */
+
+/* 평문(또는 $…$ 가 섞인 글) → 시험지 모양 HTML */
+function paperText(t){const s=String(t==null?'':t);return examHtml(/\$[^$]+\$/.test(s)?s:toExamTex(s));}
+/* 기록(회차·오답) 문항의 그림·표·자료 상자 — 학생 화면과 같은 기출 모양 그림을 쓰고, 모르는 그림은 예전 그림(old)으로 */
+function paperFig(q,graph,old){
+  let h='';try{h=examExtrasHTML({...q,q:q.qFull||q.q||q.qTxt||'',graph});}catch(e){}
+  return h||(graph&&old?old():'')||'';
+}
+/* 해설 : 단계별 풀이가 있으면 그것을, 없으면 쉬운 해설을 */
+function paperSolHtml(q){
+  if(Array.isArray(q.sol)&&q.sol.length)return`<div class="exp aonly"><b>풀이</b>${q.sol.map(s=>`<div>${paperText(s)}</div>`).join('')}</div>`;
+  const e=easyExplanation(q);return e?`<div class="exp aonly"><b>쉬운 해설</b> ${paperText(e)}</div>`:'';
+}
+/* 모의고사 문항 하나 (q.q · choices · answer · graph …) */
+function paperExamItem(q,no){
+  const ORD=['①','②','③','④','⑤'],pics=examChoiceItems(q)!==q.choices?examChoiceItems(q):null;
+  const len=c=>String(c).replace(/\s/g,'').length,long=pics||q.choices.some(c=>len(c)>13);
+  return`<div class="q"><div class="qt"><span class="qnum">${no}.</span>${examQHtml(q)}<span class="qtag">${examHtml(q.topic||'')}</span></div>
+    ${examExtrasHTML(q)}
+    <div class="choices${long?' one':''}">${q.choices.map((c,j)=>`<div class="choice">${ORD[j]} ${pics?pics[j]:paperText(c)}</div>`).join('')}</div>
+    <div class="ans aonly">정답 ${ORD[q.answer]} ${paperText(q.choices[q.answer])}</div>${paperSolHtml(q)}</div>`;
+}
+
+/* 문항을 쪽·단에 담는다. ⚠️ toString() 으로 인쇄창에 옮겨 쓰므로 바깥 변수와 전개·구조분해 문법을 쓰지 않는다 */
+function examPaperFit(root,items,head,cols){
+  var i,j,pg=null,col=null,ci=0,it,K,k,w,kw,f,prev,A4W=793.7;
+  root.innerHTML='';
+  function newPage(){
+    pg=document.createElement('div');pg.className='pg';
+    if(!root.children.length)pg.appendChild(head);
+    var c=document.createElement('div');c.className='cols';
+    for(var n=0;n<cols;n++){var d=document.createElement('div');d.className='col';c.appendChild(d);}
+    pg.appendChild(c);
+    var foot=document.createElement('div');foot.className='foot';pg.appendChild(foot);
+    root.appendChild(pg);ci=0;col=c.children[0];
+  }
+  function over(){var c=pg.querySelector('.cols').getBoundingClientRect(),l=col.lastElementChild;return l&&l.getBoundingClientRect().bottom>c.bottom+0.5;}
+  function next(){if(ci+1<cols){ci++;col=pg.querySelector('.cols').children[ci];}else newPage();}
+  newPage();
+  for(i=0;i<items.length;i++){
+    it=items[i];it.style.fontSize='';col.appendChild(it);
+    K=it.querySelectorAll('.katex');
+    for(j=0;j<K.length;j++){                         // 단보다 긴 수식은 그 수식만 줄인다
+      k=K[j];k.style.fontSize='';w=k.parentElement;while(w!==it&&getComputedStyle(w).display.indexOf('inline')===0)w=w.parentElement;
+      kw=k.getBoundingClientRect().width;w=w.getBoundingClientRect().width-(w.className==='choice'?26:4);
+      if(kw>w&&w>30)k.style.fontSize=Math.max(0.55,1.1*w/kw).toFixed(3)+'em';
+    }
+    if(!over())continue;
+    prev=it.previousElementSibling;
+    if(prev){
+      if(prev.className.indexOf('headline')<0)prev=null;
+      next();if(prev)col.appendChild(prev);col.appendChild(it);
+      if(!over())continue;
+    }
+    for(f=0.96;f>=0.6;f-=0.04){it.style.fontSize=f+'em';if(!over())break;}   // 문항 하나가 한 단보다 길 때
+    if(over()){it.style.fontSize='';pg.className='pg tall';}
+  }
+  K=root.children;
+  for(i=0;i<K.length;i++)K[i].querySelector('.foot').textContent=(i+1)+' / '+K.length;
+  return K.length;
+}
+
+function openExamPaper(o){
+  const w=window.open('','_blank','width=960,height=1000,scrollbars=yes');
+  if(!w){alert('팝업이 차단되었습니다. 브라우저에서 팝업을 허용한 뒤 다시 눌러 주세요.');return;}
+  w.document.open();w.document.write(examPaperHTML(o));w.document.close();
+}
+function examPaperHTML(o){
+  const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const fs=o.fs||16,cols=o.cols===2?2:1;
+  return`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.title)}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#9aa5b5}
+body{font-family:'Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#111;word-break:keep-all;overflow-wrap:break-word;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#bar{position:sticky;top:0;z-index:5;background:#123a6b;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:15px}
+#bar button{font:700 15px inherit;font-family:inherit;padding:8px 14px;border:0;border-radius:10px;background:#ffd45e;color:#123a6b;cursor:pointer}
+#bar button.on{background:#8ef0b0}
+#paper{--fs:${fs}px;padding:16px 0 50px;overflow-x:auto}
+.pg{width:793.7px;height:1122.5px;margin:0 auto 16px;background:#fff;padding:44px 48px 30px;display:flex;flex-direction:column;font-size:var(--fs);line-height:1.65}
+.pg.tall{height:auto;min-height:1122.5px}
+.ttl{border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:14px;text-align:center}
+.ttl h1{font-size:22px;margin:0;line-height:1.4}.ttl .meta{font-size:12.5px;color:#555;margin-top:3px}
+.ttl .name{display:flex;gap:24px;justify-content:flex-end;font-size:14px;margin-top:8px}
+.cols{flex:1;min-height:0;display:flex;gap:26px}
+.col{flex:1;min-width:0;display:flow-root}
+.col+.col{border-left:1px solid #bbb;padding-left:26px;margin-left:-13px}
+.foot{height:22px;padding-top:6px;text-align:center;font-size:12px;color:#666;line-height:1.3}
+.q{margin:0 0 1.5em}
+.qt{font-weight:700}.qt .katex{font-weight:400}
+.qnum{font-weight:900;color:#1e3a8a;margin-right:6px}
+.qtag{font-size:.66em;background:#eef2ff;color:#4338ca;padding:2px 8px;border-radius:20px;margin-left:6px;font-weight:700;white-space:nowrap}
+.q svg{max-width:100%;height:auto}
+.q .fig svg,.q>div>svg{display:block;margin:0 auto}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3em 1em;margin:.5em 0 0 1em}
+.choices.one{grid-template-columns:minmax(0,1fr)}
+.choice.ok{font-weight:700;color:#15803d}
+.ans{margin:.5em 0 0 1em;font-size:.9em;color:#c0272d;font-weight:700}
+.exp{margin:.4em 0 0 1em;padding:.5em .8em;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:.82em;line-height:1.65;color:#5b2c0c}
+.exp.cm{background:#f0fdf4;border-color:#86efac;color:#14532d}
+.headline{font-size:.92em;font-weight:900;color:#5b21b6;background:#ede9fe;padding:3px 10px;border-radius:6px;margin:0 0 .7em}
+.noans .aonly{display:none!important}
+.katex{font-size:1.1em;line-height:1.2}
+.q .katex svg{display:block;max-width:none;height:inherit;margin:0}   /* 루트 기호도 svg 다 — 그림용 규칙이 닿으면 루트가 사라진다 */
+${o.css||''}
+@media print{@page{size:A4;margin:0}html,body{background:#fff}#bar{display:none!important}#paper{padding:0;overflow:visible}
+  .pg{margin:0;height:296.6mm;break-after:page;page-break-after:always;overflow:hidden}.pg.tall{height:auto;overflow:visible}.pg:last-child{break-after:auto;page-break-after:auto}
+  .q{break-inside:avoid;page-break-inside:avoid}}
+</style></head><body>
+<div id="bar"><b>${esc(o.title)}</b><span>글자 크기 <input type="range" id="fsR" min="12" max="26" value="${fs}"> <span id="fsV">${fs}px</span></span>
+<button id="b1">1단</button><button id="b2">2단</button>${o.ansToggle?`<button id="bA">정답·해설</button>`:''}<span>총 <span id="pgN">-</span>쪽</span><button id="bP">🖨️ 인쇄 / PDF 저장</button></div>
+<div id="paper" class="${o.showAns===false?'noans':''}"></div>
+<div id="src" style="display:none"><div class="ttl"><h1>${esc(o.title)}</h1>${o.meta?`<div class="meta">${esc(o.meta)}</div>`:''}<div class="name"><span>이름 ______________</span><span>점수 ________</span></div></div>
+${o.items.map(it=>it.head?`<div class="it headline">${it.html}</div>`:it.html.replace('class="q"','class="it q"')).join('')}</div>
+<script>
+var fitFn=${examPaperFit.toString()};
+var P=document.getElementById('paper'),H=document.querySelector('#src .ttl'),I=[].slice.call(document.querySelectorAll('#src>.it')),cols=${cols};
+function $(i){return document.getElementById(i);}
+function fit(){$('pgN').textContent=fitFn(P,I,H,cols);$('b1').className=cols===1?'on':'';$('b2').className=cols===2?'on':'';if($('bA'))$('bA').className=P.className==='noans'?'':'on';}
+function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}
+/* 글꼴이 다 온 뒤에 쪽을 나누고 인쇄한다 */
+async function go(){fit();for(var k=0;k<3;k++){if(document.fonts)await Promise.race([document.fonts.ready,wait(8000)]);await wait(40);}fit();}
+window.gsReady=go();
+$('fsR').oninput=function(){P.style.setProperty('--fs',this.value+'px');$('fsV').textContent=this.value+'px';fit();};
+$('b1').onclick=function(){cols=1;fit();};$('b2').onclick=function(){cols=2;fit();};
+if($('bA'))$('bA').onclick=function(){P.className=P.className==='noans'?'':'noans';fit();};
+$('bP').onclick=function(){window.gsReady.then(function(){window.print();});};
+${o.autoPrint===false?'':'window.gsReady.then(function(){return wait(150);}).then(function(){window.print();});'}
+<${'/'}script></body></html>`;
+}
 
 
 // ========== js\ui\push.js ==========
@@ -15747,45 +16136,25 @@ function WrongQCategoryPanel({allWrongQs,wrongQSel,setWrongQSel,wrongQShowAns,se
     const qs=Array.from(wrongQSel).map(i=>allWrongQs[i]);
     if(!qs.length)return;
     const showAns=wrongQShowAns;
-    let html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
-      @page{size:A4;margin:20mm 15mm;}
-      *{box-sizing:border-box;}
-      body{font-family:'Noto Sans KR',sans-serif;padding:16px;color:#111;font-size:14px;}
-      h1{text-align:center;font-size:20px;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:16px;}
-      .cat{font-size:13px;font-weight:900;color:#6d28d9;background:#ede9fe;padding:4px 10px;border-radius:6px;margin:18px 0 8px 0;}
-      .q{margin-bottom:24px;page-break-inside:avoid;break-inside:avoid;}
-      .qnum{font-weight:900;color:#dc2626;}
-      .qtxt{font-size:14px;font-weight:700;line-height:1.6;display:inline;}
-      .graph{margin:8px 0;}
-      .choices{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px;margin-left:14px;}
-      .choice{font-size:13px;padding:3px 0;}
-      .ans{margin-top:6px;margin-left:14px;font-size:12px;color:#dc2626;font-weight:700;}
-      .exp{margin-top:4px;margin-left:14px;padding:6px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:11px;color:#78350f;}
-      @media print{body{padding:0;}.no-print{display:none!important;}}
-    </style></head><body>
-    <h1>${studentName} 학생 — 오답 문제지</h1>`;
+    const items=[];
     let num=1;
     WRONG_Q_CATEGORY_ORDER.forEach(cat=>{
-      const items=(grouped[cat]||[]).filter(({i})=>wrongQSel.has(i));
-      if(!items.length)return;
-      html+=`<div class="cat">▶ ${cat}</div>`;
-      items.forEach(({q})=>{
+      const its=(grouped[cat]||[]).filter(({i})=>wrongQSel.has(i));
+      if(!its.length)return;
+      items.push({head:true,html:`▶ ${cat}`});
+      its.forEach(({q})=>{
         const effGraph=tryReconstructGraph(q);
-        const graphSvg=effGraph?`<div class="graph">${graphToSVGStr(effGraph)}</div>`:'';
-        const choicesHtml=Array.isArray(q.choices)?`<div class="choices">${q.choices.map((c,j)=>`<div class="choice">${ORD[j]||String(j+1)} ${c}</div>`).join('')}</div>`:'';
+        const fig=paperFig({...q,q:restoreQText(q)},effGraph,()=>graphToSVGStr(effGraph));
+        const graphSvg=fig?`<div class="fig">${fig}</div>`:'';
+        const long=Array.isArray(q.choices)&&q.choices.some(c=>String(c).replace(/\s/g,'').length>13);
+        const choicesHtml=Array.isArray(q.choices)?`<div class="choices${long?' one':''}">${q.choices.map((c,j)=>`<div class="choice">${ORD[j]||String(j+1)} ${paperText(c)}</div>`).join('')}</div>`:'';
         const ansText=q.cAns||(Array.isArray(q.choices)&&q.answer!=null?q.choices[q.answer]:'');
-        html+=`<div class="q"><span class="qnum">${num++}.</span> <span class="qtxt">${restoreQText(q)||''}</span>${graphSvg}${choicesHtml}`;
-        if(showAns)html+=`<div class="ans">정답: ${ansText}</div>${q.explanation?`<div class="exp">${q.explanation}</div>`:''}`;
-        html+=`</div>`;
+        const full=q.qTex||restoreQText(q)||'';
+        items.push({html:`<div class="q"><div class="qt"><span class="qnum">${num++}.</span>${paperText(full)}</div>${graphSvg}${choicesHtml}`
+          +`<div class="ans aonly">정답: ${paperText(ansText)}</div>${q.explanation?`<div class="exp aonly">${paperText(q.explanation)}</div>`:''}</div>`});
       });
     });
-    html+=`</body></html>`;
-    const w=window.open('','_blank','width=860,scrollbars=yes');
-    if(!w){alert('팝업이 차단되었습니다. 팝업을 허용해주세요.');return;}
-    w.document.write(html);
-    w.document.close();
-    w.onload=()=>{setTimeout(()=>w.print(),200);};
-    setTimeout(()=>w.print(),900);
+    openExamPaper({title:`${studentName} 학생 — 오답 문제지`,cols:1,showAns:!!showAns,ansToggle:true,items});
   };
 
   const sendHomework=async()=>{
@@ -18478,46 +18847,9 @@ function WorksheetTab(){
   // 모의고사 문제지 인쇄 (브라우저 프린트)
   const printExamSheet=(showAns,cols=1)=>{
     if(!examSheet)return;
-    const ORD=['①','②','③','④'];
-    let html=`<html><head><style>
-      body{font-family:'Noto Sans KR',sans-serif;padding:32px;color:#111;}
-      h1{text-align:center;font-size:22px;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:6px;}
-      .meta{text-align:center;font-size:12px;color:#666;margin-bottom:24px;}
-      .q-grid{display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:20px;align-items:start;}
-      .q-column{min-width:0;}
-      .q{min-width:0;overflow:visible;margin-bottom:22px;page-break-inside:avoid;break-inside:avoid;}
-      .q svg{display:block;max-width:100%!important;height:auto;margin:0 auto;}
-      .qnum{font-weight:900;color:#4338ca;margin-right:6px;}
-      .qtag{font-size:11px;background:#eef2ff;color:#4338ca;padding:2px 8px;border-radius:20px;margin-left:6px;font-weight:700;}
-      .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;margin-left:16px;}
-      .choice{font-size:13px;padding:4px 0;}
-      .ans{margin-top:6px;margin-left:16px;font-size:12px;color:#dc2626;font-weight:700;display:${showAns?'block':'none'};}
-      .exp{margin-top:6px;margin-left:16px;padding:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:11px;line-height:1.55;color:#78350f;display:${showAns?'block':'none'};}
-      @media print{body{padding:16px;} .q{margin-bottom:16px;page-break-inside:avoid;break-inside:avoid;}}
-    </style></head><body>
-    <h1>${examSheet.title}</h1>
-    <div class="meta">${examSheet.level||'고졸'} · 출제 방식: ${examSheet.mode} · 총 ${examSheet.questions.length}문항 · 2021~2026년 누적 기출 경향 반영 변형</div>
-    <div class="q-grid">`;
-    const split=cols===2?Math.ceil(examSheet.questions.length/2):examSheet.questions.length;
-    const indexedQuestions=examSheet.questions.map((q,i)=>({q,i}));
-    const qColumns=cols===2?[indexedQuestions.slice(0,split),indexedQuestions.slice(split)]:[indexedQuestions];
-    qColumns.forEach(column=>{
-      html+='<div class="q-column">';
-      column.forEach(({q,i})=>{
-      html+=`<div class="q">
-        <div><span class="qnum">${i+1}.</span>${q.q}<span class="qtag">${q.topic}</span></div>
-        ${examExtrasHTML(q)}
-        <div class="choices">${examChoiceItems(q).map((c,j)=>`<div class="choice">${ORD[j]} ${c}</div>`).join('')}</div>
-        <div class="ans">정답: ${ORD[q.answer]} ${q.choices[q.answer]}</div>
-        <div class="exp"><b>쉬운 해설:</b> ${easyExplanation(q)}</div>
-      </div>`;
-      });
-      html+='</div>';
-    });
-    html+=`</div></body></html>`;
-    const w=window.open('','_blank','width=800,height=900');
-    w.document.write(html);w.document.close();
-    setTimeout(()=>w.print(),400);
+    openExamPaper({title:examSheet.title,cols,showAns,ansToggle:true,
+      meta:`${examSheet.level||'고졸'} · 출제 방식: ${examSheet.mode} · 총 ${examSheet.questions.length}문항 · 2021~2026년 누적 기출 경향 반영 변형`,
+      items:examSheet.questions.map((q,i)=>({html:paperExamItem(q,i+1)}))});
   };
 
   // 모의고사 문제지 Firestore 저장
@@ -18800,36 +19132,9 @@ return src?<span className="text-[10px] text-blue-500 font-bold bg-blue-50 px-2 
   const exportWS=async(ws,isAns)=>{
       // 모의고사(mock) 타입은 브라우저 인쇄창 활용
       if(String(ws.wsType||'').startsWith('mock')){
-        const ORD=['①','②','③','④'];
-        let html=`<html><head><style>
-          body{font-family:'Noto Sans KR',sans-serif;padding:32px;color:#111;}
-          h1{text-align:center;font-size:22px;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:6px;}
-          .meta{text-align:center;font-size:12px;color:#666;margin-bottom:24px;}
-          .q{min-width:0;overflow:visible;margin-bottom:22px;page-break-inside:avoid;break-inside:avoid;}
-          .q svg{display:block;max-width:100%!important;height:auto;margin:0 auto;}
-          .qnum{font-weight:900;color:#4338ca;margin-right:6px;}
-          .qtag{font-size:11px;background:#eef2ff;color:#4338ca;padding:2px 8px;border-radius:20px;margin-left:6px;font-weight:700;}
-          .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;margin-left:16px;}
-          .choice{font-size:13px;padding:4px 0;}
-          .ans{margin-top:6px;margin-left:16px;font-size:12px;color:#dc2626;font-weight:700;display:${isAns?'block':'none'};}
-          .exp{margin-top:6px;margin-left:16px;padding:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:11px;line-height:1.55;color:#78350f;display:${isAns?'block':'none'};}
-          @media print{body{padding:16px;}.q{margin-bottom:16px;}}
-        </style></head><body>
-        <h1>${ws.title}</h1>
-        <div class="meta">${ws.level||'고졸'} · 출제 방식: ${ws.mode||'랜덤 혼합'} · 총 ${ws.questions.length}문항 · 검정고시 기출 변형</div>`;
-        ws.questions.forEach((q,i)=>{
-          html+=`<div class="q">
-            <div><span class="qnum">${i+1}.</span>${q.q}<span class="qtag">${q.topic}</span></div>
-            ${examExtrasHTML(q)}
-            <div class="choices">${examChoiceItems(q).map((c,j)=>`<div class="choice">${ORD[j]} ${c}</div>`).join('')}</div>
-            <div class="ans">정답: ${ORD[q.answer]} ${q.choices[q.answer]}</div>
-            <div class="exp"><b>쉬운 해설:</b> ${easyExplanation(q)}</div>
-          </div>`;
-        });
-        html+=`</body></html>`;
-        const w=window.open('','_blank','width=800,height=900');
-        w.document.write(html);w.document.close();
-        setTimeout(()=>w.print(),400);
+        openExamPaper({title:ws.title,cols:1,showAns:!!isAns,ansToggle:true,
+          meta:`${ws.level||'고졸'} · 출제 방식: ${ws.mode||'랜덤 혼합'} · 총 ${ws.questions.length}문항 · 검정고시 기출 변형`,
+          items:ws.questions.map((q,i)=>({html:paperExamItem(q,i+1)}))});
         return;
       }
       const renderArea=document.getElementById('pdf-render-area');const jsPDF=window.jspdf.jsPDF;
@@ -19135,6 +19440,7 @@ var GED_DEF_CFG={title:'고졸 검정고시 수학 · 좌표 완전정복 학습
   qs:1,      // 문제 글자 배율 (문제 본문·보기)
   ms:1.2,     // 숫자·수식 배율 (학생이 숫자를 잘 읽도록 기본을 조금 크게)
   cs:1,      // 개념 카드 글자 배율
+  font:'Jua',lh:1.7,fit:true,   // 학습지 글꼴(GS.FONTS) · 줄 간격 · 개념을 1쪽에 맞춰 줄이기
   /* 핵심 점 찍기(p1) 실전 문항을 만들 때 쓰는 설정 — 섞을 종류 · 식 보이기 · 모눈 · 좌표 쓰기 */
   kp:{kinds:['무리함수 시작점','유리함수 점근선 교점','이차함수 최대·최소 점'],eq:'식 숨기기',grid:'모눈 있음',write:'동그라미만'}};
 
@@ -19467,37 +19773,101 @@ function GedNumField({label,value,min,max,onCommit}){
   return<label>{label}<input type="number" value={v} min={min} max={max} onChange={change} onBlur={()=>{const n=parseInt(v,10);if(!isNaN(n)&&n!==value){clearTimeout(tRef.current);onCommit(n);}}}/></label>;
 }
 
-/* 글자 편집 도구막대 — 서식 · 글자색 · 형광펜 · 수식(LaTeX) · 마크다운 안내. 편집 칸을 누른 뒤(또는 글을 드래그해 선택한 뒤) 누른다. */
-function GedFormatBar({getRoot}){
+/* 글자 편집 도구막대 — 되돌리기 · 글꼴 · 크기 · 서식 · 글자색 · 형광펜 · 정렬 · 수식(LaTeX) · 마크다운 안내.
+   편집 칸을 누른 뒤(또는 글을 드래그해 선택한 뒤) 누른다. compact : A4 편집 화면에서 쓰는 한 줄짜리 */
+var GED_FONT_PCT=[60,70,80,90,100,115,130,150,175,200,240,290];
+function GedFormatBar({getRoot,compact}){
   const COLORS=GS.EDIT_COLORS,HL=GS.EDIT_HL;
-  const size=dir=>{const r=getRoot(),sel=window.getSelection();const h=sel&&sel.rangeCount?sel.anchorNode&&(sel.anchorNode.nodeType===1?sel.anchorNode:sel.anchorNode.parentElement).closest('[contenteditable="true"]'):null;
-    if(!h||!r||!r.contains(h)||!GS.sizeStep(h,dir))hint();};
+  const last=useRef(null);                 // 마지막으로 고른 자리 — 글꼴·크기 목록을 열면 선택이 풀리므로 보관해 두었다가 되살린다
+  const[now,setNow]=useState({});          // 커서가 놓인 글의 글꼴·크기·서식 (도구막대에 비춰 준다)
+  const hostOf=n=>{const e=n&&(n.nodeType===1?n:n.parentElement);const h=e&&e.closest('[contenteditable="true"]');const r=getRoot();return h&&r&&r.contains(h)?h:null;};
+  useEffect(()=>{
+    const f=()=>{
+      const sel=window.getSelection();if(!sel||!sel.rangeCount)return;
+      const h=hostOf(sel.anchorNode);if(!h)return;
+      last.current={h,r:sel.getRangeAt(0).cloneRange()};
+      const r0=sel.getRangeAt(0);let n=r0.startContainer;
+      if(n.nodeType===3&&r0.startOffset===n.length&&!sel.isCollapsed&&n.nextSibling)n=n.nextSibling;   // 앞 글의 끝에서 시작한 선택은 다음 글의 모양을 읽는다
+      const el=n.nodeType===1?n:n.parentElement,cs=getComputedStyle(el),q=c=>{try{return document.queryCommandState(c);}catch(e){return false;}};
+      const pct=Math.round(100*(parseFloat(cs.fontSize)||16)/(parseFloat(getComputedStyle(h).fontSize)||16));
+      const fam=cs.fontFamily.split(',')[0].replace(/["']/g,'').trim();
+      const nx={pct,fam,b:q('bold'),i:q('italic'),u:q('underline'),s:q('strikeThrough'),al:cs.textAlign};
+      setNow(o=>Object.keys(nx).every(k=>o[k]===nx[k])?o:nx);
+    };
+    document.addEventListener('selectionchange',f);return()=>document.removeEventListener('selectionchange',f);
+  },[]);
+  /* 편집 칸에 선택이 없으면 마지막 자리를 되살린다. 돌려주는 값 = 편집 칸 */
+  const host=()=>{
+    const sel=window.getSelection();const h=sel&&sel.rangeCount?hostOf(sel.anchorNode):null;
+    if(h&&h.contains(document.activeElement))return h;
+    const l=last.current;if(!l||!l.h.isConnected||!hostOf(l.h)||!l.h.contains(l.r.startContainer))return h;
+    l.h.focus({preventScroll:true});sel.removeAllRanges();sel.addRange(l.r);return l.h;
+  };
   const keep=e=>e.preventDefault();   // 눌러도 편집 칸의 선택이 풀리지 않게
   const hint=()=>alert('먼저 고칠 글 안을 눌러 커서를 두거나, 서식을 줄 글을 드래그해서 선택해 주세요.');
-  const run=(cmd,val)=>{if(!GS.fmt(getRoot(),cmd,val))hint();};
-  const B=({t,title,on,style})=><button type="button" title={title} onMouseDown={keep} onClick={on} className="px-3 rounded-lg bg-gray-100 text-gray-800 text-sm font-black" style={{minHeight:'38px',minWidth:'38px',...style}}>{t}</button>;
-  const Sw=({c,title,on})=><button type="button" className="sw" title={title} onMouseDown={keep} onClick={on} style={{width:28,height:28,minWidth:0,minHeight:0,padding:0,borderRadius:999,border:'2px solid #cbd5e1',background:c==='transparent'?'repeating-linear-gradient(45deg,#fff 0 4px,#e5e7eb 4px 8px)':c,flex:'none'}}/>;
-  return<div className="gfb noprint sticky top-0 z-20 bg-white border-2 border-indigo-200 rounded-2xl p-2 mt-2 shadow-md">
-    <style>{`.gfb button{min-height:38px!important}.gfb button.sw{min-height:0!important;min-width:0!important}`}</style>
-    <div className="flex flex-wrap gap-1.5 items-center">
-      <B t="B" title="굵게 (Ctrl+B)" on={()=>run('bold')} style={{fontWeight:900}}/>
-      <B t="I" title="기울임 (Ctrl+I)" on={()=>run('italic')} style={{fontStyle:'italic'}}/>
-      <B t="U" title="밑줄 (Ctrl+U)" on={()=>run('underline')} style={{textDecoration:'underline'}}/>
-      <B t="S" title="취소선 (Ctrl+Shift+X)" on={()=>run('strikeThrough')} style={{textDecoration:'line-through'}}/>
-      <B t="A−" title="글자 줄이기 (Ctrl+[)" on={()=>size(-1)}/>
-      <B t="A+" title="글자 키우기 (Ctrl+])" on={()=>size(1)}/>
-      <span className="text-[11px] font-bold text-gray-500 ml-1">글자색</span>
-      {COLORS.map(([c,n],i)=><Sw key={c} c={c} title={`${n} (Ctrl+Alt+${i+1})`} on={()=>run('foreColor',c)}/>)}
-      <span className="text-[11px] font-bold text-gray-500 ml-1">형광펜</span>
-      {HL.map(([c,n],i)=><Sw key={c} c={c} title={`${n} (Ctrl+Alt+${['7','8','9','0','-'][i]})`} on={()=>run('hiliteColor',c)}/>)}
-      <B t="∑ 수식" title="커서 자리에 수식(LaTeX) 넣기" on={()=>{if(!GS.openMath(getRoot()))hint();}} style={{background:'#e0e7ff',color:'#3730a3'}}/>
-      <B t="⌫ 서식 지우기" title="선택한 글의 서식 지우기" on={()=>run('removeFormat')}/>
+  const act=fn=>{const h=host();if(!h||fn(h)===false)hint();};
+  const run=(cmd,val)=>act(()=>GS.fmt(getRoot(),cmd,val));
+  const B=(t,title,on,style,active)=><button type="button" title={title} aria-label={title} onMouseDown={keep} onClick={on} className={`px-2.5 rounded-lg text-sm font-black flex-none whitespace-nowrap ${active?'bg-indigo-600 text-white':'bg-gray-100 text-gray-800'}`} style={{minHeight:'38px',minWidth:'38px',...style}}>{t}</button>;
+  const Sw=(c,title,on)=><button key={c} type="button" className="sw" title={title} aria-label={title} onMouseDown={keep} onClick={on} style={{width:28,height:28,minWidth:0,minHeight:0,padding:0,borderRadius:999,border:'2px solid #cbd5e1',background:c==='transparent'?'repeating-linear-gradient(45deg,#fff 0 4px,#e5e7eb 4px 8px)':c,flex:'none'}}/>;
+  const bar=<span className="w-px h-6 bg-gray-300 flex-none"/>;
+  const selCls='rounded-lg bg-gray-100 text-gray-800 text-xs font-bold px-2 flex-none';
+  const pcts=GED_FONT_PCT.includes(now.pct)||!now.pct?GED_FONT_PCT:[...GED_FONT_PCT,now.pct].sort((a,b)=>a-b);
+  const known=GS.FONTS.some(f=>f[1]===now.fam);
+  return<div className={'gfb noprint bg-white border-2 border-indigo-200 p-2 '+(compact?'border-x-0 border-t-0':'sticky top-0 z-20 rounded-2xl mt-2 shadow-md')}>
+    <style>{`.gfb button,.gfb select{min-height:38px!important}.gfb button.sw{min-height:0!important;min-width:0!important}`}</style>
+    <div className={'flex gap-1.5 items-center '+(compact?'overflow-x-auto lg:flex-wrap':'flex-wrap')}>
+      {B(<svg width="17" height="15" viewBox="0 0 17 15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{display:'inline-block'}}><path d="M5.5 1.5 2 5l3.5 3.5M2 5h8a4.5 4.5 0 0 1 0 9H6"/></svg>,'되돌리기 (Ctrl+Z)',()=>{const h=host();if(h)GS.undo(h);})}
+      {B(<svg width="17" height="15" viewBox="0 0 17 15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{display:'inline-block'}}><path d="M11.5 1.5 15 5l-3.5 3.5M15 5H7a4.5 4.5 0 0 0 0 9h4"/></svg>,'다시 하기 (Ctrl+Y)',()=>{const h=host();if(h)GS.undo(h,true);})}
+      {bar}
+      <select title="선택한 글의 글꼴" aria-label="선택한 글의 글꼴" className={selCls} style={{width:118}} value={known?now.fam:''} onChange={e=>{const f=e.target.value;if(f)act(()=>GS.setFont(getRoot(),f));}}>
+        {!known&&<option value="">글꼴</option>}
+        {GS.FONTS.map(([n,f])=><option key={f} value={f} style={{fontFamily:GS.fontStack(f)}}>{n}</option>)}</select>
+      {B('A−','글자 줄이기 (Ctrl+[)',()=>act(h=>GS.sizeStep(h,-1)))}
+      <select title="선택한 글의 크기" aria-label="선택한 글의 크기" className={selCls} style={{width:72}} value={now.pct||100} onChange={e=>{const v=+e.target.value/100;act(h=>GS.setSize(h,v));}}>
+        {pcts.map(v=><option key={v} value={v}>{v}%</option>)}</select>
+      {B('A+','글자 키우기 (Ctrl+])',()=>act(h=>GS.sizeStep(h,1)))}
+      {bar}
+      {B('B','굵게 (Ctrl+B)',()=>run('bold'),{fontWeight:900},now.b)}
+      {B('I','기울임 (Ctrl+I)',()=>run('italic'),{fontStyle:'italic'},now.i)}
+      {B('U','밑줄 (Ctrl+U)',()=>run('underline'),{textDecoration:'underline'},now.u)}
+      {B('S','취소선 (Ctrl+Shift+X)',()=>run('strikeThrough'),{textDecoration:'line-through'},now.s)}
+      {B(<span>x<sup>2</sup></span>,'위 첨자',()=>run('superscript'))}
+      {B(<span>x<sub>2</sub></span>,'아래 첨자',()=>run('subscript'))}
+      {bar}
+      {[['left','왼쪽 정렬',[14,9,14,7]],['center','가운데 정렬',[14,8,14,8]],['right','오른쪽 정렬',[14,9,14,7]]].map(([a,t,w])=><React.Fragment key={a}>{B(
+        <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true" style={{display:'inline-block'}}>{w.map((x,i)=><rect key={i} x={a==='left'?1:a==='right'?15-x:8-x/2} y={1+i*3.4} width={x} height="1.8" fill="currentColor"/>)}</svg>,
+        t,()=>act(()=>GS.setAlign(getRoot(),a)),null,now.al===a)}</React.Fragment>)}
+      {bar}
+      <span className="text-[11px] font-bold text-gray-500 flex-none">글자색</span>
+      {COLORS.map(([c,n],i)=>Sw(c,`글자색 ${n} (Ctrl+Alt+${i+1})`,()=>run('foreColor',c)))}
+      <span className="text-[11px] font-bold text-gray-500 flex-none">형광펜</span>
+      {HL.map(([c,n],i)=>Sw(c,`형광펜 ${n} (Ctrl+Alt+${['7','8','9','0','-'][i]})`,()=>run('hiliteColor',c)))}
+      {bar}
+      {B('∑ 수식','커서 자리에 수식(LaTeX) 넣기',()=>act(()=>GS.openMath(getRoot())),{background:'#e0e7ff',color:'#3730a3'})}
+      {B('서식 지우기','선택한 글의 서식 지우기',()=>run('removeFormat'))}
     </div>
-    <div className="text-[11px] text-gray-600 font-medium mt-1.5 leading-relaxed">
+    {!compact&&<div className="text-[11px] text-gray-600 font-medium mt-1.5 leading-relaxed">
+      글꼴·크기·색은 <b>드래그해서 고른 글</b>에만 들어갑니다. 학습지 전체는 위의 [학습지 글꼴]·[글자] 막대로 바꿉니다.<br/>
       마크다운처럼 바로 써도 됩니다 : <b>**굵게**</b> · <i>*기울임*</i> · <s>~~취소선~~</s> · <mark>==형광펜==</mark> · <b>$x^2+1$</b>(수식) — 닫는 기호를 치는 순간 바뀝니다.
       <b> 수식을 누르면 다시 고칠 수 있습니다.</b><br/>
-      단축키 : <b>Ctrl+]</b> 글자 키우기 · <b>Ctrl+[</b> 줄이기(선택한 글, 없으면 커서 낱말) · <b>Ctrl+Alt+1~6</b> 글자색(빨·주·초·파·보·검) · <b>Ctrl+Alt+7·8·9·0</b> 형광펜 · <b>Ctrl+Alt+-</b> 형광펜 끄기 · <b>Ctrl+Shift+X</b> 취소선<br/> 고친 카드는 노란 테두리가 되고, 조건 상자의 [↩ 생성 상태로]로 되돌릴 수 있습니다.</div>
+      단축키 : <b>Ctrl+Z</b> 되돌리기 · <b>Ctrl+Y</b> 다시 하기 · <b>Ctrl+]</b> 글자 키우기 · <b>Ctrl+[</b> 줄이기(선택한 글, 없으면 커서 낱말) · <b>Ctrl+Alt+1~6</b> 글자색(빨·주·초·파·보·검) · <b>Ctrl+Alt+7·8·9·0</b> 형광펜 · <b>Ctrl+Alt+-</b> 형광펜 끄기 · <b>Ctrl+Shift+X</b> 취소선<br/> 고친 카드는 노란 테두리가 되고, 조건 상자의 [↩ 생성 상태로]로 되돌릴 수 있습니다.</div>}
   </div>;
+}
+
+/* 학습지 전체 글꼴 · 줄 간격 · 1쪽 맞춤 — 보기 설정과 A4 편집 화면이 함께 쓴다 */
+var GED_LH=[[1.4,'좁게'],[1.55,'조금 좁게'],[1.7,'보통'],[1.9,'넓게'],[2.2,'아주 넓게']];
+function GedPageCtl({cfg,setCfg}){
+  const box='flex items-center gap-1.5 text-xs font-bold text-gray-600 bg-gray-100 rounded-xl px-3 flex-none whitespace-nowrap';
+  const sel='gfctl bg-white rounded-lg px-1.5 text-xs font-bold text-gray-800';
+  const lh=+cfg.lh||1.7,font=cfg.font||'Jua';
+  return<>
+    <label className={box} style={{minHeight:'40px'}}>학습지 글꼴
+      <select className={sel} style={{minHeight:'32px'}} value={font} onChange={e=>setCfg({font:e.target.value})}>{GS.FONTS.map(([n,f])=><option key={f} value={f}>{n}</option>)}</select></label>
+    <label className={box} style={{minHeight:'40px'}}>줄 간격
+      <select className={sel} style={{minHeight:'32px'}} value={lh} onChange={e=>setCfg({lh:+e.target.value})}>{GED_LH.map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
+    <label className={box} style={{minHeight:'40px'}} title="개념·예제가 조금 넘치면 글자와 그림을 줄여 한 쪽에 넣습니다(최소 72%). 끄면 줄이지 않고 다음 쪽으로 이어집니다.">
+      <input type="checkbox" className="gfchk" checked={cfg.fit!==false} onChange={e=>setCfg({fit:e.target.checked})} style={{width:18,height:18,minHeight:0}}/>1쪽 맞춤</label>
+  </>;
 }
 
 /* 문제 카드 : 생성 HTML(또는 덮어쓴 HTML) + 조건 편집 패널 */
@@ -19509,7 +19879,8 @@ function GedProblemCard({rec,unit,no,edit,showCtrl,onParam,onRandom,onRemove,onR
   const isEx=rec.idx===0;
   return<div className={`card${isEx?' ex':''}${rec.override?' overridden':''}`}>
     <div ref={ref} className="pslot" contentEditable={edit} suppressContentEditableWarning={true}
-      onInput={e=>{GS.mdShortcut(e);onOverride(rec.key,GS.cleanHtml(e.currentTarget));}}
+      onInput={e=>{GS.mdShortcut(e);const h=GS.cleanHtml(e.currentTarget);GS.histInput(e.currentTarget,h);onOverride(rec.key,h);}}
+      onFocus={edit?e=>GS.histFocus(e.currentTarget):undefined}
       onKeyDown={edit?GS.editKey:undefined} onClick={edit?GS.mathClick:undefined} onPaste={edit?GS.plainPaste:undefined}
       dangerouslySetInnerHTML={{__html:html}}/>
     {showCtrl&&<div className="ctrl noprint">
@@ -19534,8 +19905,9 @@ function GedConceptCard({unit,blank,rev,edit,showCtrl,edited,saved,getHtml,onEdi
   const html=useMemo(()=>getHtml(unit.id),[unit.id,blank,rev]);
   useEffect(()=>{GS.renderTex(ref.current);},[html]);
   return<div className={`card concept${edited?' overridden':''}`}>
-    <div ref={ref} contentEditable={edit} suppressContentEditableWarning={true}
-      onInput={e=>{GS.mdShortcut(e);onEdit(GS.cleanHtml(e.currentTarget));}}
+    <div ref={ref} className="cslot" contentEditable={edit} suppressContentEditableWarning={true}
+      onInput={e=>{GS.mdShortcut(e);const h=GS.cleanHtml(e.currentTarget);GS.histInput(e.currentTarget,h);onEdit(h);}}
+      onFocus={edit?e=>GS.histFocus(e.currentTarget):undefined}
       onKeyDown={edit?GS.editKey:undefined} onClick={edit?GS.mathClick:undefined} onPaste={edit?GS.plainPaste:undefined}
       dangerouslySetInnerHTML={{__html:html}}/>
     {showCtrl&&<div className="ctrl noprint"><span className="tag">개념 설명</span>
@@ -19544,6 +19916,16 @@ function GedConceptCard({unit,blank,rev,edit,showCtrl,edited,saved,getHtml,onEdi
       {(edited||saved)&&<button onClick={onReset}>↩ 처음 설명으로</button>}</div>}
   </div>;
 }
+
+/* A4 편집 화면 : 화면 가득 띄우고 가운데에 종이를 둔다. 조건 상자는 인쇄에 없으므로 숨긴다 */
+var GED_A4_CSS=`
+.gfa4{position:fixed;left:0;top:0;right:0;bottom:0;z-index:60;background:#9aa5b5;display:flex;flex-direction:column}
+.gfctl{min-height:32px!important}.gfchk{min-height:0!important}
+.gfa4 .noprint button{min-height:34px!important}
+.gfa4 .gsheet .ctrl{display:none!important}
+.gfa4s{flex:1;min-height:0;overflow:auto;padding:8px 0 40vh}
+.gfa4h{margin:0 auto}
+`;
 
 /* ─────────────────────────────────────────────────────────────
    학습지 한 장 : 머리글(항상 보임) + 도구막대 + 미리보기(펼쳤을 때만)
@@ -19556,7 +19938,44 @@ function GedSheetView({sheet,seq,busy,ops}){
   useEffect(()=>{if(!collapsed&&ref.current)ref.current.querySelectorAll('.card.concept').forEach(el=>GS.renderTex(el));},[collapsed,problems,cfg.includeConcept,cfg.intro]);
 
   const setCfg=patch=>ops.setCfg(id,patch);
-  const cls=['gsheet',cfg.showAns?'':'noans',cfg.cols2?'cols2':'',cfg.format==='open'?'open':'',edit?'edit':''].filter(Boolean).join(' ');
+
+  /* ── A4 편집 화면 ──
+     미리보기를 다시 그리지 않고(편집 중인 글·커서가 그대로 남도록) 감싼 상자의 class 만 바꿔 화면 가득 띄운다.
+     쪽 나누기는 인쇄창과 같은 gedPageFit 을 쓰므로 여기서 보는 쪽 = 인쇄되는 쪽. */
+  const[a4,setA4]=useState(false);
+  const[pages,setPages]=useState(0);
+  const[zoom,setZoom]=useState(0);          // 0 = 화면 너비에 맞춤
+  const scRef=useRef(),holdRef=useRef(),fitT=useRef(0),compo=useRef(false),cfgRef=useRef(cfg);cfgRef.current=cfg;
+  const zRef=useRef(zoom);zRef.current=zoom;
+  const autoZ=()=>Math.min(1,((scRef.current&&scRef.current.clientWidth)||810)/810);
+  const layout=()=>{
+    const sh=ref.current,sc=scRef.current,h=holdRef.current;if(!sh||!sc||!h||!sh.classList.contains('a4'))return;
+    const z=zRef.current||autoZ(),top=sc.scrollTop;
+    sh.style.transform=z===1?'':`scale(${z})`;sh.style.transformOrigin='0 0';
+    let r;try{r=gedPageFit(sh,{fit:cfgRef.current.fit!==false},gedPageClean);}catch(e){gedPageClean(sh);sh.style.minHeight='';console.error(e);return;}
+    h.style.width=794*z+'px';h.style.height=sh.offsetHeight*z+'px';
+    sc.scrollTop=top;setPages(r.pages);
+  };
+  const later=ms=>{clearTimeout(fitT.current);fitT.current=setTimeout(()=>compo.current?later(300):layout(),ms);};   // 한글 조합 중에는 기다린다
+  useEffect(()=>{if(a4)later(60);},[a4,zoom,cfg,problems,edit,sheet.cRev]);
+  useEffect(()=>{
+    if(!a4)return;const sh=ref.current;
+    const inp=()=>later(350),cs=()=>{compo.current=true;},ce=()=>{compo.current=false;},rs=()=>later(100);
+    sh.addEventListener('input',inp);sh.addEventListener('compositionstart',cs);sh.addEventListener('compositionend',ce);
+    window.addEventListener('resize',rs);if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',rs);
+    const ov=document.body.style.overflow;document.body.style.overflow='hidden';
+    return()=>{
+      clearTimeout(fitT.current);compo.current=false;document.body.style.overflow=ov;
+      sh.removeEventListener('input',inp);sh.removeEventListener('compositionstart',cs);sh.removeEventListener('compositionend',ce);
+      window.removeEventListener('resize',rs);if(document.fonts&&document.fonts.removeEventListener)document.fonts.removeEventListener('loadingdone',rs);
+      gedPageClean(sh);sh.style.minHeight=sh.style.transform=sh.style.transformOrigin='';
+      if(holdRef.current)holdRef.current.style.width=holdRef.current.style.height='';
+    };
+  },[a4]);
+  const openA4=()=>{setA4(true);if(!edit)ops.setUI(id,{edit:true});};
+  const stepZ=d=>setZoom(Math.max(.4,Math.min(1.6,Math.round(((zoom||autoZ())+d)*10)/10)));
+
+  const cls=['gsheet',a4?'a4':'',cfg.showAns?'':'noans',cfg.cols2?'cols2':'',cfg.format==='open'?'open':'',edit?'edit':''].filter(Boolean).join(' ');
   const Btn=({on,children,...rest})=><button {...rest} className={`px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap ${on?'bg-indigo-600 text-white':'bg-gray-100 text-gray-700'}`} style={{minHeight:'40px'}}>{children}</button>;
 
   return<div id={'ged-sheet-'+id} className={`bg-white rounded-3xl shadow-sm border-2 ${collapsed?'border-gray-100':'border-indigo-200'} overflow-clip`}>
@@ -19588,6 +20007,7 @@ function GedSheetView({sheet,seq,busy,ops}){
       {/* ── 이 학습지의 보기 설정 ── */}
       <div className="flex flex-wrap gap-2 items-center">
         <Btn on={cfg.showAns} onClick={()=>setCfg({showAns:!cfg.showAns})}>🔑 {cfg.showAns?'정답 숨기기':'정답 보이기'}</Btn>
+        <button onClick={openA4} className="px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap bg-indigo-600 text-white" style={{minHeight:'40px'}}>📄 A4 쪽 모양으로 편집</button>
         <Btn on={edit} onClick={()=>ops.setUI(id,{edit:!edit})}>✏️ {edit?'글자 편집 끄기':'글자 편집'}</Btn>
         <Btn on={showCtrl} onClick={()=>ops.setUI(id,{showCtrl:!showCtrl})}>🎛 조건 상자</Btn>
         <Btn on={cfg.blankConcept} onClick={()=>setCfg({blankConcept:!cfg.blankConcept})}>✍️ 개념 빈칸</Btn>
@@ -19595,6 +20015,7 @@ function GedSheetView({sheet,seq,busy,ops}){
         <Btn on={cfg.format==='open'} onClick={()=>setCfg({format:cfg.format==='open'?'choice':'open'})}>{cfg.format==='open'?'서술형':'사지선다'}</Btn>
         <label className="flex items-center gap-2 text-xs font-bold text-gray-600 bg-gray-100 rounded-xl px-3" style={{minHeight:'40px'}}>전체 글자
           <input type="range" min="16" max="40" value={cfg.fs} onChange={e=>setCfg({fs:+e.target.value})} style={{width:90,minHeight:0}}/>{cfg.fs}px</label>
+        <GedPageCtl cfg={cfg} setCfg={setCfg}/>
       </div>
       {/* ── 학습지 전체에 한 번에 : 그림 모양 · 다시 섞기 · 비슷한 문항 떼기 ── */}
       <div className="flex flex-wrap gap-2 items-center mt-2 bg-indigo-50 rounded-2xl px-2 py-2">
@@ -19616,10 +20037,32 @@ function GedSheetView({sheet,seq,busy,ops}){
         <input value={cfg.title} onChange={e=>setCfg({title:e.target.value})} placeholder="학습지 제목" className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-sm font-bold outline-none focus:border-indigo-400" style={{minHeight:'42px'}}/>
         <input value={cfg.subtitle} onChange={e=>setCfg({subtitle:e.target.value})} placeholder="부제(선택)" className="w-full border-2 border-gray-200 rounded-xl px-3 py-2 text-xs font-medium outline-none focus:border-indigo-400" style={{minHeight:'38px'}}/>
       </div>
-      {edit&&<GedFormatBar getRoot={()=>ref.current}/>}
+      <div className={a4?'gfa4':''}>
+      {a4&&<div className="noprint bg-gray-900 text-white px-2 py-1.5 flex items-center gap-2 flex-none">
+        <span className="text-sm font-black truncate min-w-0 flex-1">{cfg.title||'제목 없는 학습지'}</span>
+        <span className="text-xs font-bold flex-none whitespace-nowrap" aria-live="polite">{pages?`총 ${pages}쪽`:'쪽 계산 중'}</span>
+        <span className="flex items-center gap-1 flex-none">
+          {[['−',()=>stepZ(-.1),'화면 작게'],[Math.round((zoom||autoZ())*100)+'%',()=>setZoom(0),'화면 너비에 맞춤'],['＋',()=>stepZ(.1),'화면 크게']].map(([t,f,n])=>
+            <button key={n} onClick={f} title={n} aria-label={n} className="px-2 rounded-lg bg-white/20 text-xs font-bold" style={{minWidth:'34px'}}>{t}</button>)}</span>
+        <button onClick={()=>ops.openDoc(id,true)} className="px-3 rounded-lg bg-white text-gray-900 text-xs font-black flex-none">인쇄/PDF</button>
+        <button onClick={()=>setA4(false)} className="px-3 rounded-lg bg-indigo-500 text-xs font-black flex-none">닫기</button>
+      </div>}
+      {a4&&<div className="noprint bg-white px-2 pt-2 flex gap-1.5 items-center overflow-x-auto flex-none">
+        <GedPageCtl cfg={cfg} setCfg={setCfg}/>
+        {[['전체','fs',16,40,1,v=>v+'px',24],['문제','qs',.8,1.6,.05,v=>Math.round(v*100)+'%',1],['개념','cs',.7,1.6,.05,v=>Math.round(v*100)+'%',1],['숫자','ms',.8,2,.05,v=>Math.round(v*100)+'%',1]].map(([n,k,lo,hi,st,f,df])=>{
+          const v=cfg[k]||df,go=d=>setCfg({[k]:Math.round(Math.max(lo,Math.min(hi,v+d))*100)/100});
+          return<span key={k} className="flex items-center gap-1 text-xs font-bold text-gray-600 bg-gray-100 rounded-xl px-2 flex-none whitespace-nowrap" style={{minHeight:'40px'}}>{n} 글자
+            <button onClick={()=>go(-st)} aria-label={n+' 글자 작게'} className="bg-white rounded-lg text-gray-800" style={{width:30}}>−</button>
+            <span className="text-center text-indigo-700" style={{width:38}}>{f(v)}</span>
+            <button onClick={()=>go(st)} aria-label={n+' 글자 크게'} className="bg-white rounded-lg text-gray-800" style={{width:30}}>＋</button></span>;})}
+        <Btn on={cfg.cols2} onClick={()=>setCfg({cols2:!cfg.cols2})}>실전 2단</Btn>
+        <Btn on={cfg.showAns} onClick={()=>setCfg({showAns:!cfg.showAns})}>정답</Btn>
+      </div>}
+      {edit&&<GedFormatBar getRoot={()=>ref.current} compact={a4}/>}
 
       {/* ── 미리보기 ── */}
-      <div ref={ref} className={cls+' mt-3'} style={{'--fs':cfg.fs+'px','--qs':cfg.qs||1,'--ms':cfg.ms||1,'--cs':cfg.cs||1}}>
+      <div ref={scRef} className={a4?'gfa4s':''}><div ref={holdRef} className={a4?'gfa4h':''}>
+      <div ref={ref} className={cls+(a4?'':' mt-3')} style={{'--fs':cfg.fs+'px','--qs':cfg.qs||1,'--ms':cfg.ms||1,'--cs':cfg.cs||1,'--lh':cfg.lh||1.7,'--ff':cfg.font&&cfg.font!=='Jua'?GS.fontStack(cfg.font):undefined}}>
         <h1>{cfg.title||'고졸 검정고시 수학 · 만능 학습지'}</h1>
         {cfg.subtitle&&<p className="sub">{cfg.subtitle}</p>}
         <div className="namebox"><span>이름 : ______________</span><span>날짜 : ______ 월 ______ 일</span></div>
@@ -19647,6 +20090,8 @@ function GedSheetView({sheet,seq,busy,ops}){
             {qs.length>0&&<div className="qgrid">{qs.map(r=><GedProblemCard key={r.key} rec={r} unit={u} no={r.no} {...cardProps}/>)}</div>}
           </div>;})}
         {problems.length===0&&<p className="sub">문항이 모두 빠졌습니다. 이 학습지는 삭제하거나, 설정에서 새로 만들어 주세요.</p>}
+      </div>
+      </div></div>
       </div>
     </div>}
   </div>;
@@ -19844,7 +20289,7 @@ function GedWorksheetTab(){
   /* ---------- Firestore ---------- */
   const loadList=async()=>{try{const snap=await db.collection('gedSheets').orderBy('createdAt','desc').limit(40).get();
     const arr=[];snap.forEach(d=>{const x=d.data();arr.push({id:d.id,title:x.title,createdAt:x.createdAt,count:x.count,units:x.units});});setCloudList(arr);}catch(e){}};
-  useEffect(()=>{loadList();},[]);
+  useEffect(()=>{loadList();GS.loadFonts();},[]);
   const saveCloud=async(id)=>{
     const s=getSheet(id);if(!s)return;
     if(!s.problems.length){showToast('문항이 없는 학습지는 저장할 수 없습니다.');return;}
@@ -19949,8 +20394,8 @@ function GedWorksheetTab(){
   const Btn=({on,children,...rest})=><button {...rest} className={`px-3 py-2 rounded-xl font-bold text-xs whitespace-nowrap ${on?'bg-indigo-600 text-white':'bg-gray-100 text-gray-700'}`} style={{minHeight:'40px'}}>{children}</button>;
 
   return<div className="p-4 space-y-4 fade-in">
-    <style>{GS.SHEET_CSS}</style>
-    {toast&&<div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white px-5 py-3 rounded-2xl text-sm font-bold shadow-xl">{toast}</div>}
+    <style>{GS.SHEET_CSS+GED_A4_CSS}</style>
+    {toast&&<div className="fixed top-16 left-1/2 -translate-x-1/2 z-[70] bg-gray-900 text-white px-5 py-3 rounded-2xl text-sm font-bold shadow-xl">{toast}</div>}
 
     {/* ── 설정 패널 ── */}
     <div className="bg-white rounded-3xl p-4 shadow-sm border border-gray-100">

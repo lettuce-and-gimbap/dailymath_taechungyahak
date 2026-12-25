@@ -102,6 +102,8 @@ if(new Set(middleNumbers).size!==20||middleNumbers.some(n=>n<1||n>20))
   throw new Error('middle school full mock must have unique realistic question numbers');
 if(!mockExam.includes('q.examNo||i+1')||!mockExam.includes('getExamQuestionNumbers(q)'))
   throw new Error('student mock exam should use historical question positions');
-if(!worksheet.includes('const split=cols===2?Math.ceil(examSheet.questions.length/2)')||!worksheet.includes('indexedQuestions.slice(0,split),indexedQuestions.slice(split)'))
+// 2단 인쇄 : 왼쪽 단을 위에서 아래로 다 채운 뒤에만 오른쪽 단으로, 오른쪽까지 찬 뒤에만 다음 쪽으로 간다 (ui/examPaper.js)
+const examPaper=fs.readFileSync('js/ui/examPaper.js','utf8');
+if(!worksheet.includes('openExamPaper({title:examSheet.title,cols')||!examPaper.includes("function next(){if(ci+1<cols){ci++;col=pg.querySelector('.cols').children[ci];}else newPage();}")||!examPaper.includes('if(!over())continue;'))
   throw new Error('two-column GED print should fill the left column top-to-bottom before the right column');
 console.log('Homework recipient and folder selection checks: PASS');
