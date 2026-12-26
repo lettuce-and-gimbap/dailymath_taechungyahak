@@ -61,11 +61,11 @@ function gen_set_count(){
       `원소의 개수 = ${ans}입니다.`
     ]:op==='∩'?[
       `n(A∩B) = A와 B 모두에 속하는 원소의 개수입니다.`,
-      `A∩B = {${inter.join(', ')||'∅'}}`,
+      `A∩B = ${inter.length?`{${inter.join(', ')}}`:'∅'}`,
       `원소의 개수 = ${ans}입니다.`
     ]:[
       `n(A−B) = A에 있고 B에 없는 원소의 개수입니다.`,
-      `A−B = {${A.filter(x=>!B.includes(x)).join(', ')||'∅'}}`,
+      `A−B = ${A.every(x=>B.includes(x))?'∅':`{${A.filter(x=>!B.includes(x)).join(', ')}}`}`,
       `원소의 개수 = ${ans}입니다.`
     ]};
 }
@@ -85,7 +85,7 @@ function gen_set_union_inter_sum(){
     sol:[
       `n(A∪B)+n(A∩B)를 각각 구해서 더합니다.`,
       `A∪B = {${unionArr.join(', ')}} → n(A∪B) = ${unionN}`,
-      `A∩B = {${interArr.join(', ')||'∅'}} → n(A∩B) = ${interN}`,
+      `A∩B = ${interArr.length?`{${interArr.join(', ')}}`:'∅'} → n(A∩B) = ${interN}`,
       `n(A∪B)+n(A∩B) = ${unionN}+${interN} = ${ans}입니다.`
     ]};
 }

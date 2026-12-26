@@ -107,14 +107,13 @@ function genTopQ(lv,options){
     // 위 base/moved(LaTeX)와 별개로 사람이 읽는 일반 텍스트를 q에 담는다.
     const baseTxt=`y=${k}/x`,movedTxt=`y=${k}/(${_lin(1,-p)})${_sgn(q)}`;
     const f=x=>k/(x-p)+q;
-    // 점근선 값은 축 위에만 쓴다. 곡선과 겹치지 않도록 곡선이 축을 지나는 쪽의 반대편에 둔다.
-    const x0=p-k/q,y0=q-k/p;                      // 곡선이 x축·y축과 만나는 곳
+    // 점근선 값은 축 위에만 쓴다(ax). 곡선과 겹치지 않는 쪽은 planeSVG 가 고른다.
     const items=[
       {t:'vline',x:p,color:'#555',width:2,dash:'8 6'},
       {t:'hline',y:q,color:'#555',width:2,dash:'8 6'},
       {t:'fn',f,from:-5,to:p-0.03},{t:'fn',f,from:p+0.03,to:5},
-      {t:'text',x:p+(x0>p?-0.4:0.4),y:(q>0||q<=-2)?-0.9:0.4,s:String(p),anchor:'middle',size:22},
-      {t:'text',x:-0.3,y:y0>q?q-0.75:q+0.2,s:String(q),anchor:'end',size:22},
+      {t:'text',ax:'x',x:p,y:0,flip:q<0,s:String(p),size:22},
+      {t:'text',ax:'y',x:0,y:q,flip:p<0,s:String(q),size:22},
     ];
     const ch=topShiftChoices(p,q);
     return{lv,topic:'유리함수 평행이동',
@@ -142,8 +141,8 @@ function genTopQ(lv,options){
       {t:'seg',x1:p,y1:0,x2:p,y2:q,color:'#555',width:1.8,dash:'6 5'},
       {t:'seg',x1:0,y1:q,x2:p,y2:q,color:'#555',width:1.8,dash:'6 5'},
       {t:'pt',x:p,y:q,r:7,color:'#1d3b8f'},
-      {t:'text',x:p,y:q>0?-0.8:0.4,s:String(p),anchor:'middle',size:22},
-      {t:'text',x:p>0?-0.25:0.25,y:q-0.3,s:String(q),anchor:p>0?'end':'start',size:22},
+      {t:'text',ax:'x',x:p,y:0,flip:q<0,s:String(p),size:22},
+      {t:'text',ax:'y',x:0,y:q,flip:p<0,s:String(q),size:22},
     ];
     const plane=(g,it)=>G.planeSVG({xmin,xmax,ymin,ymax,s:36,maxW:400,grid:false,ticks:false},it);
     const ch=topShiftChoices(p,q);
@@ -195,7 +194,7 @@ function genTopQ(lv,options){
   const xmin=Math.min(-2,al-1,h-1),xmax=Math.max(2,be+1,h+1);
   /* 검정고시 그림처럼 : 범위 양 끝 점과 (범위 안이면) 꼭짓점에 점을 찍고, 각 점에서 두 축으로 점선을 내려
      x값은 x축에, y값은 y축에 같은 색으로 쓴다. 범위 밖 곡선은 점선. */
-  const off=(ymax-ymin)*0.075, INK='#111';
+  const INK='#111';
   const keys=[al,be].concat(inside&&h!==al&&h!==be?[h]:[]).map(x=>({x,y:F(x)}));
   const ySide=be<=0?1:-1;                        // 그래프가 y축 왼쪽에만 있으면 y값은 오른쪽에 쓴다
   const seenY=new Set();
@@ -207,11 +206,11 @@ function genTopQ(lv,options){
     const near=[P.x-0.4,P.x+0.4].filter(t=>t>=al&&t<=be).map(F);
     const curveUp=near.length?near.reduce((u,v)=>u+v,0)>0:a>0;
     const xAbove=P.y===0?!curveUp:P.y<0;
-    if(P.x)marks.push({t:'text',x:P.x===-1&&!xAbove?P.x-0.12:P.x,y:xAbove?off*0.55:-off-0.15,s:String(P.x),anchor:'middle',size:22,color:INK,halo:true});
+    if(P.x)marks.push({t:'text',ax:'x',x:P.x,y:0,flip:xAbove,s:String(P.x),size:22,color:INK,halo:true});
     /* 점이 y축 위에 있으면(x=0) 범위가 뻗은 반대쪽(좌/우)에 조금 더 떨어뜨려 y값을 쓴다 */
     if(P.y&&!seenY.has(P.y)){seenY.add(P.y);
-      const side=P.x===0?(be>0?-1:1):ySide, gap=P.x===0?0.38:0.25;
-      marks.push({t:'text',x:side*gap,y:P.y-off*0.35,s:String(P.y),anchor:side>0?'start':'end',size:22,color:INK,halo:true});}
+      const side=P.x===0?(be>0?-1:1):ySide;
+      marks.push({t:'text',ax:'y',x:0,y:P.y,flip:side>0,s:String(P.y),size:22,color:INK,halo:true});}
   }
   const items=[
     {t:'fn',f:F,from:xmin,to:xmax,color:'#1d3b8f',width:2.2,dash:'6 6'},
@@ -356,7 +355,7 @@ function genCircQ(options){
       return{x0,y0,gap:Math.hypot(dx,dy)-r};
     }).sort((p,q)=>q.gap-p.gap)[0];
     const top=c.y0>0?c.y0+BH-0.7:c.y0+BH-0.7;
-    return lines.map((s,i)=>({t:'text',x:c.x0,y:top-0.95*i,s,anchor:'start',size:18,color:RED}));
+    return lines.map((s,i)=>({t:'text',x:c.x0,y:top-0.95*i,s,anchor:'start',size:18,color:RED,fixed:true}));
   };
   const term=(v,s)=>v===0?`${s}²`:`(${s}${v>0?'−'+v:'+'+(-v)})²`;
   const eqn=(p,q,rr)=>`${term(p,'x')}+${term(q,'y')}=${rr}`;
@@ -434,7 +433,7 @@ function ineqLineSVG({al,be,inside,closed,W=180}){
 }
 /* 정답 확인 뒤 : 포물선(위)과 수직선(아래)을 같은 x 위치에 맞춰 그린다 */
 function ineqTeachSVG(al,be,op){
-  const W=360,H=300,L=24,R=W-24,lo=al-2.5,hi=be+2.5,axisY=126,nlY=258;
+  const W=360,H=312,L=24,R=W-24,lo=al-2.5,hi=be+2.5,axisY=126,nlY=258;
   const inside=op==='<'||op==='≤',closed=op==='≤'||op==='≥';
   const X=v=>L+(v-lo)/(hi-lo)*(R-L);
   const f=x=>(x-al)*(x-be);

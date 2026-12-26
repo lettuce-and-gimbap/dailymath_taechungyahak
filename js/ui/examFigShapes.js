@@ -7,7 +7,31 @@
      similar · tri_par · menu · route · dice · ballbag · lines2 · circ
    원칙은 examFig.js 와 같다 : 검정 선, 큰 글씨, 정답이 그림에 드러나지 않게.
    -------------------------------------------------------------------- */
-function _sv(W,H,body){return`<svg class="exfig" viewBox="0 0 ${W} ${H}" width="${W}" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto"><rect width="${W}" height="${H}" fill="#fff"/>${body}</svg>`;}
+function _sv(W,H,body){
+  /* 숫자에 따라 도형이 커지거나 기울면 처음 정한 틀(W×H)을 넘을 수 있다 → 넘은 만큼 틀을 넓혀 잘리지 않게 한다 */
+  const b=_svBox(body),x0=Math.floor(Math.min(0,b[0]-6)),y0=Math.floor(Math.min(0,b[1]-6)),w=Math.ceil(Math.max(W,b[2]+6)-x0),h=Math.ceil(Math.max(H,b[3]+6)-y0);
+  return`<svg class="exfig" viewBox="${x0} ${y0} ${w} ${h}" width="${w}" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="#fff"/>${body}</svg>`;}
+/* SVG 조각이 차지하는 범위 [왼쪽, 위, 오른쪽, 아래]. 글자는 어림 너비로 잰다 */
+function _svBox(body){
+  const b=[Infinity,Infinity,-Infinity,-Infinity],add=(x,y)=>{if(isFinite(x)&&isFinite(y)){b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y);}};
+  const at=(t,k)=>{const m=t.match(new RegExp('\\s'+k+'="(-?[\\d.]+)"'));return m?+m[1]:0;};
+  for(const m of body.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)){
+    const t=m[1],x=at(t,'x'),y=at(t,'y'),fs=at(t,'font-size'),mid=/"middle"/.test(t),end=/"end"/.test(t);
+    const rows=/<tspan x=/.test(m[2])?m[2].split(/(?=<tspan x=)/):[m[2]];
+    rows.forEach((r,i)=>{const w=GS.textW(r,fs)*(/bold|700/.test(t)?1.06:1),l=mid?x-w/2:end?x-w:x;add(l,y+i*(fs+5)-fs*.8);add(l+w,y+i*(fs+5)+fs*.22);});}
+  for(const m of body.matchAll(/<(line|rect|circle|ellipse|polygon|polyline|path)\b([^>]*)>/g)){const t=m[2];
+    if(m[1]==='line'){add(at(t,'x1'),at(t,'y1'));add(at(t,'x2'),at(t,'y2'));}
+    else if(m[1]==='rect'){if(!/fill="#fff"/.test(t)||/stroke=/.test(t)){add(at(t,'x'),at(t,'y'));add(at(t,'x')+at(t,'width'),at(t,'y')+at(t,'height'));}}
+    else if(m[1]==='circle'||m[1]==='ellipse'){const rx=at(t,'r')||at(t,'rx'),ry=at(t,'r')||at(t,'ry');add(at(t,'cx')-rx,at(t,'cy')-ry);add(at(t,'cx')+rx,at(t,'cy')+ry);}
+    else if(m[1]!=='path'){const v=(t.match(/points="([^"]*)"/)||['',''])[1].match(/-?[\d.]+/g)||[];for(let i=0;i+1<v.length;i+=2)add(+v[i],+v[i+1]);}
+    else{let x=0,y=0;const d=(t.match(/\sd="([^"]*)"/)||['',''])[1];
+      for(const c of d.matchAll(/([MLQAlZz])([^MLQAlZz]*)/g)){const n=(c[2].match(/-?[\d.]+(?:e-?\d+)?/g)||[]).map(Number);
+        if(c[1]==='l')for(let i=0;i+1<n.length;i+=2){x+=n[i];y+=n[i+1];add(x,y);}
+        else if(c[1]==='Q')for(let i=0;i+3<n.length;i+=4){add((x+2*n[i]+n[i+2])/4,(y+2*n[i+1]+n[i+3])/4);x=n[i+2];y=n[i+3];add(x,y);}
+        else if(c[1]==='A')for(let i=0;i+6<n.length;i+=7){x=n[i+5];y=n[i+6];add(x,y);}
+        else for(let i=0;i+1<n.length;i+=2){x=n[i];y=n[i+1];add(x,y);}}}}
+  return isFinite(b[0])?b:[0,0,0,0];
+}
 function _fsT(x,y,s,o){o=o||{};const fs=o.size||20;
   return`<text x="${x}" y="${y}" font-size="${fs}" text-anchor="${o.anchor||'middle'}" font-family="${o.sans?EXF_SANS:EXF_SERIF}" ${o.bold?'font-weight="700"':''} ${o.italic?'font-style="italic"':''} ${o.fill?`fill="${o.fill}"`:''}>${o.math?exfMath(s,fs):s}</text>`;}
 function _fsWrap(x,y,value,maxChars,o){
@@ -19,14 +43,17 @@ function _fsWrap(x,y,value,maxChars,o){
 }
 function _ln(x1,y1,x2,y2,o){o=o||{};return`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.c||'#111'}" stroke-width="${o.w||2.2}" ${o.dash?`stroke-dasharray="${o.dash}"`:''}/>`;}
 /* 길이 이름표 : 두 점 사이 바깥쪽에 점선 호와 글자 (기출 그림 방식) */
-function _dimArc(x1,y1,x2,y2,label,side){
+function _dimArc(x1,y1,x2,y2,label,side,minB){
   const mx=(x1+x2)/2,my=(y1+y2)/2,dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy);
   /* side 가 [x,y](도형 가운데)이면 그 반대쪽(바깥)으로 */
   if(Array.isArray(side))side=((-dy)*(mx-side[0])+dx*(my-side[1]))>=0?1:-1;
-  const nx=-dy/L*side,ny=dx/L*side,b=Math.min(28,L*0.22);
+  const fs=20,tw=GS.textW(label,fs)+8;
+  const nx=-dy/L*side,ny=dx/L*side;
+  /* 호의 높이 : 글자 상자가 도형의 변을 가리지 않을 만큼은 떨어뜨린다 */
+  const b=Math.max(Math.min(28,L*0.22),Math.abs(nx)*tw/2+Math.abs(ny)*12+4,minB||0);
   const cx=mx+nx*b*2,cy=my+ny*b*2;
   return`<path d="M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}" fill="none" stroke="#888" stroke-width="1.3" stroke-dasharray="4 4"/>`
-    +`<rect x="${mx+nx*b-24}" y="${my+ny*b-13}" width="48" height="24" fill="#fff"/>`
+    +`<rect x="${mx+nx*b-tw/2}" y="${my+ny*b-12}" width="${tw}" height="24" fill="#fff"/>`
     /* 'x cm' 의 x 만 기울이고 단위(cm)는 곧게 */
     +_fsT(mx+nx*b,my+ny*b+7,String(label).replace(/(^|\s)([a-z])(?=\s|$)/,'$1<tspan font-style="italic">$2</tspan>'));}
 /* 각 표시 (꼭짓점 P, 두 방향 각도(도), 반지름) */
@@ -37,42 +64,46 @@ function _angArc(px,py,a1,a2,r,fill){
   return`<path d="M ${px} ${py} L ${s[0]} ${s[1]} A ${r} ${r} 0 ${large} 0 ${e[0]} ${e[1]} Z" fill="${fill||'#d9dce2'}" stroke="#111" stroke-width="1.2"/>`;}
 var _deg=(x1,y1,x2,y2)=>Math.atan2(-(y2-y1),x2-x1)*180/Math.PI;
 
+/* 대응 화살표 : 끝이 선과 같은 방향을 보게 */
+function _mapArrow(x1,y1,x2,y2){const L=Math.hypot(x2-x1,y2-y1),u=(x2-x1)/L,v=(y2-y1)/L,bx=x2-u*8,by=y2-v*8;
+  const f=n=>+n.toFixed(1);
+  return`<line x1="${x1}" y1="${y1}" x2="${f(bx)}" y2="${f(by)}" stroke="#111" stroke-width="1.3"/><polygon points="${x2},${y2} ${f(bx-v*4)},${f(by+u*4)} ${f(bx+v*4)},${f(by-u*4)}" fill="#111"/>`;}
+
 Object.assign(EXAM_FIG,{
   /* 함수 대응도 : 기출처럼 흰 바탕·검정 선으로 간단히 그린다. */
   composite_map(g){
-    const sets=[g.X,g.Y,g.Z],maps=[g.f_map,g.g_map],W=330,H=210;
-    const cx=[55,165,275],cy=105,rx=34,ry=Math.min(70,Math.max(38,sets[0].length*15));
+    const sets=[g.X,g.Y,g.Z],maps=[g.f_map,g.g_map],W=330;
+    const RH=26,rows=Math.max(...sets.map(a=>a.length)),rx=34,ry=Math.max(42,rows*RH/2+16),cx=[55,165,275],cy=ry+36,H=cy+ry+12;
     let s='';
     sets.forEach((a,k)=>{
       s+=`<ellipse cx="${cx[k]}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#111" stroke-width="1.6"/>`;
       s+=_fsT(cx[k],cy-ry-10,['X','Y','Z'][k],{size:17,italic:true});
-      a.forEach((v,i)=>s+=_fsT(cx[k],cy-(a.length-1)*13/2+i*13+5,String(v),{size:16}));
+      a.forEach((v,i)=>s+=_fsT(cx[k],cy-(a.length-1)*RH/2+i*RH+6,String(v),{size:19}));
     });
     maps.forEach((map,k)=>map.forEach(([from,to])=>{
       const a=sets[k],b=sets[k+1],i=a.indexOf(from),j=b.indexOf(to);
       if(i<0||j<0)return;
-      const y1=cy-(a.length-1)*13/2+i*13,y2=cy-(b.length-1)*13/2+j*13;
-      const x1=cx[k]+rx,x2=cx[k+1]-rx,mid=(x1+x2)/2;
-      s+=`<line x1="${x1}" y1="${y1}" x2="${x2-5}" y2="${y2}" stroke="#111" stroke-width="1.2"/><path d="M ${x2-5} ${y2} l -6 -4 l 0 8 Z" fill="#111"/>`;
-      s+=_fsT(mid,cy-ry-10,k===0?'f':'g',{size:15,italic:true});
+      const y1=cy-(a.length-1)*RH/2+i*RH,y2=cy-(b.length-1)*RH/2+j*RH;
+      const x1=cx[k]+14,x2=cx[k+1]-14;
+      s+=_mapArrow(x1,y1,x2,y2);
     }));
-    s+=_fsT(W/2,H-8,`(g∘f)(${g.inp}) = ?`,{size:16});
+    /* 함수 이름은 화살표 묶음마다 한 번만 */
+    s+=_fsT((cx[0]+cx[1])/2,cy-ry-10,'f',{size:18,italic:true})+_fsT((cx[1]+cx[2])/2,cy-ry-10,'g',{size:18,italic:true});
     return _sv(W,H,s);
   },
   inverse_map(g){
-    const{X,Y,f_map,ask_y}=g,W=250,H=190,cx=[75,175],cy=94,rx=43,ry=Math.min(65,Math.max(38,X.length*15));
+    const{X,Y,f_map}=g,W=250,RH=26,rx=38,ry=Math.max(42,Math.max(X.length,Y.length)*RH/2+16),cx=[62,188],cy=ry+34,H=cy+ry+12;
     let s='';
     [X,Y].forEach((a,k)=>{
       s+=`<ellipse cx="${cx[k]}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#111" stroke-width="1.6"/>`;
-      s+=_fsT(cx[k],cy-ry-9,k?'Y':'X',{size:16,italic:true});
-      a.forEach((v,i)=>s+=_fsT(cx[k],cy-(a.length-1)*14/2+i*14+5,String(v),{size:16}));
+      s+=_fsT(cx[k],cy-ry-9,k?'Y':'X',{size:17,italic:true});
+      a.forEach((v,i)=>s+=_fsT(cx[k],cy-(a.length-1)*RH/2+i*RH+6,String(v),{size:19}));
     });
     f_map.forEach(([from,to])=>{
       const i=X.indexOf(from),j=Y.indexOf(to);if(i<0||j<0)return;
-      const y1=cy-(X.length-1)*14/2+i*14,y2=cy-(Y.length-1)*14/2+j*14,x1=cx[0]+rx,x2=cx[1]-rx;
-      s+=`<line x1="${x1}" y1="${y1}" x2="${x2-5}" y2="${y2}" stroke="#111" stroke-width="1.2"/><path d="M ${x2-5} ${y2} l -6 -4 l 0 8 Z" fill="#111"/>`;
+      s+=_mapArrow(cx[0]+14,cy-(X.length-1)*RH/2+i*RH,cx[1]-14,cy-(Y.length-1)*RH/2+j*RH);
     });
-    s+=_fsT(W/2,H-6,`f⁻¹(${ask_y}) = ?`,{size:15});
+    s+=_fsT((cx[0]+cx[1])/2,cy-ry-9,'f',{size:18,italic:true});
     return _sv(W,H,s);
   },
   /* 소인수분해 : 나뭇가지(tree) 또는 나눗셈 사다리(ladder) */
@@ -132,12 +163,15 @@ Object.assign(EXAM_FIG,{
     const b0=150,b1=b0+g.a1,d0=-50,d1=d0+g.a2;
     s+=sec(b0,b1,'#e5e7eb')+sec(d0,d1,'#e5e7eb');
     const lab=(a,t)=>{const[x,y]=P(a);return _fsT(x+(x>cx?14:-14),y+(y>cy?18:-6),t,{anchor:x>cx?'start':'end',sans:true,size:18});};
-    s+=lab(b0,'B')+lab(b1,'A')+lab(d0,'D')+lab(d1,'C')+_fsT(cx+6,cy+20,'O',{anchor:'start'});
+    s+=lab(b0,'B')+lab(b1,'A')+lab(d0,'D')+lab(d1,'C');
+    /* O 는 두 부채꼴 사이 빈 곳에, 각도는 부채꼴이 좁을수록 바깥쪽(넓은 곳)에 쓴다 */
+    const oa=(b1+360+d0)/2*Math.PI/180;s+=_fsT(cx+17*Math.cos(oa),cy-17*Math.sin(oa)+7,'O');
+    const deep=a=>a<35?.72:a<60?.55:.38;
     const mid=(a0,a1,k)=>P((a0+a1)/2).map((v,i)=>i?cy+(v-cy)*k:cx+(v-cx)*k);
-    const[ax,ay]=mid(b0,b1,0.35);s+=_fsT(ax,ay+6,`${g.a1}°`,{size:17});
-    if(g.ask!=='ang'){const[qx,qy]=mid(d0,d1,0.35);s+=_fsT(qx,qy+6,`${g.a2}°`,{size:17});}
-    const[lx,ly]=mid(b0,b1,1.32);s+=_fsT(lx,ly,g.l1,{size:17});
-    if(g.l2){const[mx,my]=mid(d0,d1,1.3);s+=_fsT(mx,my,g.l2,{size:17,anchor:'start'});}
+    const[ax,ay]=mid(b0,b1,deep(g.a1));s+=_fsT(ax,ay+6,`${g.a1}°`,{size:17});
+    if(g.ask!=='ang'){const[qx,qy]=mid(d0,d1,deep(g.a2));s+=_fsT(qx,qy+6,`${g.a2}°`,{size:17});}
+    const[lx,ly]=mid(b0,b1,g.a1<45?1.5:1.32);s+=_fsT(lx,ly,g.l1,{size:17});
+    if(g.l2){const[mx,my]=mid(d0,d1,g.a2<45?1.42:1.3);s+=_fsT(mx,my,g.l2,{size:17,anchor:'start'});}
     return _sv(330,260,s);
   },
   /* 회전체 : 도형과 회전축 l */
@@ -153,7 +187,7 @@ Object.assign(EXAM_FIG,{
   /* 평행선 l ∥ m 과 직선 n : 주어진 각과 ∠x */
   parallel(g){
     const y1=80,y2=190,W=340;let s=_ln(30,y1,W-30,y1)+_ln(30,y2,W-30,y2)+_fsT(20,y1+6,'l',{italic:true,anchor:'end'})+_fsT(20,y2+6,'m',{italic:true,anchor:'end'});
-    const th=g.ang*Math.PI/180,k=1/Math.tan(th),x1=150,x2=x1-(y2-y1)*k;
+    const th=g.ang*Math.PI/180,k=1/Math.tan(th),x1=170+(y2-y1)/2*k,x2=x1-(y2-y1)*k;
     s+=_ln(x1+40*k,y1-40,x2-40*k,y2+40,{w:2})+_fsT(x1+40*k+8,y1-40,'n',{italic:true,anchor:'start'});
     // 위 교점의 오른쪽 위 각 = g
     s+=`<path d="M ${x1+30} ${y1} A 30 30 0 0 0 ${x1+30*Math.cos(th)} ${y1-30*Math.sin(th)}" fill="none" stroke="#111" stroke-width="1.4"/>`+_fsT(x1+38,y1-10,`${g.ang}°`,{anchor:'start',size:18});
@@ -177,7 +211,7 @@ Object.assign(EXAM_FIG,{
       else{s+=_ln(C[0],C[1],C[0]+50,C[1])+`<path d="M ${C[0]+26} ${C[1]} A 26 26 0 0 0 ${C[0]+26*Math.cos(_deg(...C,...A)*Math.PI/180)} ${C[1]-26*Math.sin(_deg(...C,...A)*Math.PI/180)}" fill="none" stroke="#111" stroke-width="1.4"/>`+_fsT(C[0]+30,C[1]-22,'x',{italic:true,anchor:'start'});}
     }
     if(g.mode==='bisect'){const D=[170,200];s+=_ln(...A,...D,{w:1.8})+name(D,'D',0,24)+`<path d="M 170 188 L 182 188 L 182 200" fill="none" stroke="#111" stroke-width="1.2"/>`;
-      if(g.lab.BD)s+=_dimArc(B[0],B[1],D[0],D[1],g.lab.BD,G);if(g.lab.BC)s+=_dimArc(B[0],B[1],C[0],C[1],g.lab.BC,G);}
+      if(g.lab.BD)s+=_dimArc(B[0],B[1],D[0],D[1],g.lab.BD,G);if(g.lab.BC)s+=_dimArc(B[0],B[1],C[0],C[1],g.lab.BC,G,44);}      // 가운데 점 이름 D 아래로 내려 쓴다
     if(g.mode==='tri'){s+=_angArc(A[0],A[1],_deg(...A,...C),_deg(...A,...B),22)+_fsT(A[0],A[1]+42,`${g.A}°`,{size:16});
       s+=_angArc(B[0],B[1],0,_deg(...B,...A),24)+_fsT(B[0]+40,B[1]-8,`${g.B}°`,{size:16,anchor:'start'});
       s+=_dimArc(B[0],B[1],A[0],A[1],g.lab.AB,G)+_dimArc(A[0],A[1],C[0],C[1],g.lab.AC,G);}
@@ -185,8 +219,8 @@ Object.assign(EXAM_FIG,{
   },
   /* 직각삼각형 : 직각 C (또는 B), 세 변 이름표(있는 것만), ∠B 표시 */
   right_tri(g){
-    const sc=Math.min(26,220/Math.max(g.a,g.b)*1),bx=60,by=200;
-    const W=g.b*sc,H=g.a*sc,Bp=[bx,by],Cp=[bx+W,by],Ap=[bx+W,by-H];
+    const sc=Math.min(26,190/g.a,220/g.b),bx=60;
+    const W=g.b*sc,H=g.a*sc,by=H+34,Bp=[bx,by],Cp=[bx+W,by],Ap=[bx+W,by-H];
     let s=`<path d="M ${Bp} L ${Cp} L ${Ap} Z" fill="none" stroke="#111" stroke-width="2.2"/><path d="M ${Cp[0]-12} ${by} L ${Cp[0]-12} ${by-12} L ${Cp[0]} ${by-12}" fill="none" stroke="#111" stroke-width="1.2"/>`;
     s+=_fsT(Ap[0]+12,Ap[1]+4,'A',{sans:true,size:18,anchor:'start'})+_fsT(Bp[0]-10,by+6,'B',{sans:true,size:18,anchor:'end'})+_fsT(Cp[0]+10,by+16,'C',{sans:true,size:18,anchor:'start'});
     if(g.angB)s+=_angArc(...Bp,0,_deg(...Bp,...Ap),26);
@@ -200,10 +234,10 @@ Object.assign(EXAM_FIG,{
   similar(g){
     const k=g.k;let s='';
     if(g.quad){const q=(x,y,c)=>`<path d="M ${x} ${y} L ${x+60*c} ${y} L ${x+50*c} ${y+40*c} L ${x-8*c} ${y+40*c} Z" fill="none" stroke="#111" stroke-width="2"/>`;
-      s+=q(30,90,1)+q(150,40,k);s+=_fsT(30,84,'A',{sans:true,size:16})+_fsT(90,84,'D',{sans:true,size:16})+_fsT(22,148,'B',{sans:true,size:16})+_fsT(82,148,'C',{sans:true,size:16});
-      s+=_fsT(150,34,'E',{sans:true,size:16})+_fsT(150+60*k,34,'H',{sans:true,size:16})+_fsT(142-8*k+8,48+40*k,'F',{sans:true,size:16})+_fsT(150+50*k,48+40*k,'G',{sans:true,size:16});
-      s+=_fsT(52,160,g.l1,{size:16})+_fsT(150+20*k,62+40*k,g.l2,{size:16});if(g.l3)s+=_fsT(100,118,g.l3,{size:16,anchor:'start'});
-      return _sv(160+70*k,70+40*k,s);}
+      s+=q(30,90,1)+q(165,40,k);s+=_fsT(30,84,'A',{sans:true,size:16})+_fsT(90,84,'D',{sans:true,size:16})+_fsT(22,148,'B',{sans:true,size:16})+_fsT(82,148,'C',{sans:true,size:16});
+      s+=_fsT(165,34,'E',{sans:true,size:16})+_fsT(165+60*k,34,'H',{sans:true,size:16})+_fsT(165-8*k,58+40*k,'F',{sans:true,size:16})+_fsT(165+50*k,58+40*k,'G',{sans:true,size:16});
+      s+=_fsT(52,148,g.l1,{size:16})+_fsT(165+21*k,58+40*k,g.l2,{size:16});if(g.l3)s+=_fsT(100,118,g.l3,{size:16,anchor:'start'});
+      return _sv(175+70*k,70+40*k,s);}
     const t=(x,y,c,n)=>{const P=[[x,y],[x+70*c,y],[x+52*c,y-46*c]];return`<path d="M ${P[0]} L ${P[1]} L ${P[2]} Z" fill="none" stroke="#111" stroke-width="2"/>`
       +_fsT(P[0][0]-8,y+6,n[0],{sans:true,size:16,anchor:'end'})+_fsT(P[1][0]+8,y+6,n[1],{sans:true,size:16,anchor:'start'})+_fsT(P[2][0]+8,P[2][1],n[2],{sans:true,size:16,anchor:'start'});};
     const y=60+46*k;s+=t(24,y,1,['B','C','A'])+t(140,y,k,['E','F','D']);
@@ -271,8 +305,7 @@ Object.assign(EXAM_FIG,{
     const w=exfWin(xs,ys,1.5);
     const P=exfPlane(w,{unit:Math.min(42,320/Math.max(w.xmax-w.xmin,w.ymax-w.ymin))});P.axes(false);
     P.fn(x=>a1*x+b1,w.xmin,w.xmax,{w:2.6});P.fn(x=>a2*x+b2,w.xmin,w.xmax,{w:2.6});
-    const lx=[w.xmax-0.6,w.xmin+0.8];
-    g.names.forEach((n,i)=>{const[a,b]=g.l[i],x=i?lx[1]:lx[0];P.text(x,a*x+b,n,{math:true,anchor:i?'start':'end',dy:-10,size:19});});
+    g.names.forEach((n,i)=>{const[a,b]=g.l[i];P.along(x=>a*x+b,n,i?w.xmin:w.xmax,i?w.xmax:w.xmin,{math:true,size:19});});
     if(m){P.dot(m[0],m[1],{r:4});P.guide(m[0],m[1]);P.xval(m[0]);P.yval(m[1]);}
     else{[b1,b2].forEach(b=>{if(b){P.dot(0,b,{r:4});P.yval(b,null,true);}});}
     return P.svg();
@@ -287,8 +320,8 @@ Object.assign(EXAM_FIG,{
       const A=P(180-ta),B=P(180+ta);
       s+=_ln(...Px,...A)+_ln(...Px,...B)+_ln(A[0]+(A[0]-Px[0])*0.25,A[1]+(A[1]-Px[1])*0.25,...Px,{w:0})+_ln(...A,...B,{w:1.6});
       s+=nm(Px,'P',-12,6)+nm(A,'A',0,-10)+nm(B,'B',0,24);
-      if(g.angP)s+=_angArc(...Px,-p/2,p/2,30)+_fsT(Px[0]+44,Px[1]+6,`${p}°`,{size:16,anchor:'start'});
-      return _sv(400,260,s.replace(/<line[^>]*stroke-width="0"[^>]*\/>/g,''));
+      if(g.angP)s+=_angArc(...Px,-p/2,p/2,30)+_fsT(Px[0]+(p>65?36:44),Px[1]+6,`${p}°`,{size:16,anchor:'start'});
+      return _sv(cx+r+30,260,s.replace(/<line[^>]*stroke-width="0"[^>]*\/>/g,''));
     }
     if(g.mode==='chord'){const A=P(235),B=P(305),M=[(A[0]+B[0])/2,(A[1]+B[1])/2];
       s+=_ln(...A,...B)+_ln(cx,cy,...M,{w:1.6})+nm(A,'A',-10,10)+nm(B,'B',10,10)+nm(M,'M',0,24)+`<path d="M ${M[0]-10} ${M[1]} L ${M[0]-10} ${M[1]-10} L ${M[0]} ${M[1]-10}" fill="none" stroke="#111" stroke-width="1.2"/>`;

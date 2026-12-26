@@ -267,7 +267,7 @@ function SessionPrintModal({log,studentName,studentId,onClose}){
                   <div key={i} className="session-print-item mb-6 pb-4 border-b border-gray-200">
                     <div className="flex items-start gap-2 mb-1">
                       <span className="font-black text-indigo-700">{i+1}.</span>
-                      <span className="font-bold text-gray-900 leading-relaxed flex-1">{hasFull?q.qFull:q.qTxt}</span>
+                      <span className="font-bold text-gray-900 leading-relaxed flex-1" dangerouslySetInnerHTML={{__html:q.qTex?examHtml(q.qTex):plainMathHtml(hasFull?q.qFull:q.qTxt)}}/>
                       <span className={`text-xs font-black ${q.isOk?'text-green-600':'text-red-500'}`}>{q.isOk?'O':'X'}</span>
                     </div>
                     {q.topic&&<div className="ml-5 mb-1 text-xs text-gray-500 font-bold">[{q.topic}]{q.examSource?` · 📌 ${q.examSource}`:''}</div>}
@@ -277,14 +277,14 @@ function SessionPrintModal({log,studentName,studentId,onClose}){
                       <div className="ml-5 grid grid-cols-2 gap-x-4 gap-y-1 my-2">
                         {q.choices.map((c,jj)=>(
                           <div key={jj} className={`text-sm ${jj===q.answerIdx?'font-black text-green-700':'text-gray-700'}`}>
-                            {ORD[jj]} {String(c)}{jj===q.answerIdx?' ✓':''}
+                            {ORD[jj]} <span dangerouslySetInnerHTML={{__html:plainMathHtml(c)}}/>{jj===q.answerIdx?' ✓':''}
                           </div>
                         ))}
                       </div>
                     )}
                     <div className="ml-5 mt-1 text-sm font-black text-green-700 flex flex-wrap items-center gap-2">
-                      <span>정답: {hasFull?`${ORD[q.answerIdx]} `:''}{correctText}</span>
-                      {!q.isOk&&q.uAns?<span className="text-red-500 font-bold">(내 답: {q.uAns})</span>:null}
+                      <span>정답: {hasFull?`${ORD[q.answerIdx]} `:''}<span dangerouslySetInnerHTML={{__html:plainMathHtml(correctText)}}/></span>
+                      {!q.isOk&&q.uAns?<span className="text-red-500 font-bold">(내 답: <span dangerouslySetInnerHTML={{__html:plainMathHtml(q.uAns)}}/>)</span>:null}
                       {!q.isOk&&corrected[i]&&<span className="text-[11px] font-black bg-emerald-100 text-emerald-700 border border-emerald-300 px-2 py-0.5 rounded-full">✅ 오답 수정 완료</span>}
                     </div>
                     {!q.isOk&&!!studentId&&(
