@@ -49,18 +49,19 @@ async function main(){
  }
  console.log('100 saved replays per count3/count4/count5, pre-v5 snapshots: PASS');
  for(const n of [3,4,5,6]){
-  const scene=ctx.GED_COUNT_SCENES_V5[0],fig=ctx.gedCountFigure(scene,n,2,true,'순서대로 나열하는',true);
+  const scene=ctx.GED_COUNT_SCENES_V5[0],fig=ctx.gedCountFigure(scene,n,Math.min(n,4),true,'순서대로 나열하는',true);
   const positions=Array.from(fig.matchAll(/<g transform="translate\((\d+),(\d+)\)"><rect x="0" y="0" width="74" height="78"/g),m=>[+m[1],+m[2]]);
   assert.equal(positions.length,n,`${n}개 학생 그림 셀 수`);const columns=n===4?2:3;
   positions.forEach(([x,y],i)=>assert.deepEqual([x,y],[10+(i%columns)*82,5+Math.floor(i/columns)*86],`${n}개 학생 그리드 ${i}`));
-  const view=fig.match(/viewBox="0 0 (\d+) (\d+)"/);assert(view);assert(+view[1]<=258,`${n}개 모바일 폭`);assert(+view[2]>=Math.max(...positions.map(p=>p[1]))+78,`${n}개 그림 잘림`);
+  const view=fig.match(/viewBox="0 0 (\d+) (\d+)"/);assert(view);assert(13*288/+view[1]>=12,`${n}개 모바일 폭 ${view[1]} : 360px 휴대폰(그림 칸 288px)에서 그림 이름이 12px 보다 작아짐`);assert(+view[2]>=Math.max(...positions.map(p=>p[1]))+78,`${n}개 그림 잘림`);
  }
  console.log('Mobile student grid for 3, 4, 5, 6 items: PASS');
  const boardVariants=new Set();
  for(const scene of ctx.GED_COUNT_SCENES_V5){const figure=ctx.gedCountFigure(scene,4,3,true,'첫째부터 3번째까지 순서를 정하는',true);const variant=figure.match(/data-placement="board" data-variant="(\d+)"/);if(variant)boardVariants.add(variant[1]);}
  assert(boardVariants.size>=3,'순서판 디자인이 다양해야 합니다');
  const vertical=ctx.gedCountFigure(ctx.GED_COUNT_SCENES_V5[1],4,3,true,'위에서부터 3개의 칸에 꽂는',true);
- assert(vertical.includes('scale(1.45)'),'학생 화면의 세로 칸 확대 필요');
+ const slotScale=figure=>Number(figure.match(/data-placement="shelf"[^>]*scale\(([\d.]+)\)/)[1]);
+ assert(slotScale(vertical)>=1.2*slotScale(ctx.gedCountFigure(ctx.GED_COUNT_SCENES_V5[1],4,3,true,'위에서부터 3개의 칸에 꽂는',false)),'학생 화면의 세로 칸은 학습지보다 커야 한다');
  for(const label of ['자','차']){const scene=ctx.GED_COUNT_SCENES_V5[36],icon=ctx.gedCountIcon(scene,label,scene.items.indexOf(label));assert(!icon.includes('<image'),'글자 카드에는 사물 그림이 아닌 글자를 표시해야 합니다');assert(icon.includes(label),'글자 카드의 글자가 필요합니다');}
  const month=ctx.GED_COUNT_SCENES_V5[34];assert.deepEqual(Array.from(month.items),Array.from({length:10},(_,i)=>`${i+1}월`));
  for(const [index,label,file] of [[2,'수국','v5_hydrangea.jpg'],[2,'수선화','v5_daffodil.jpg'],[5,'태권도','v5_taekwondo.jpg'],[5,'수영','v5_swimming.jpg'],[8,'멸치볶음','v5_anchovy.jpg'],[8,'오이무침','v5_cucumber_salad.jpg'],[8,'감자조림','v5_braised_potato.jpg'],[15,'배추','v5_cabbage_young.jpg'],[15,'무','v5_radish_young.jpg'],[15,'당근','v5_carrot_young.jpg']]){
