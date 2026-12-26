@@ -919,12 +919,13 @@ function gedCountFigure(scene,n,r,ordered,action,studentGrid=false){
  const info=action?gedCountSlotInfo(action,r):{title:'순서',labels:Array.from({length:r},(_,i)=>String(i+1))};
  const vertical=ordered&&!!info.vertical;
  const S=studentGrid?1.22:1,itemsBottom=5+Math.ceil(n/columns)*86;
+ /* 학생 화면의 자리 그림은 한 줄에 2칸까지 : 3칸이면 전체 폭이 431로 넓어져 휴대폰에서 그림 이름이 9px 아래로 줄어든다 */
  const LN='#3a3a3a',pal=['#f4a3a3','#9fc5ee','#a8d8a8','#f6cf7a','#c9b3e8','#f9b88a'];
  let slots='',height=(ordered?128:90)+extraY,needW=0;
  const itemsW=columns*cellW+12;
  if(ordered&&!action){
    /* 순서지 : 번호 칸이 그려진 종이 (접힌 모서리 · 점선 칸 · 큰 번호) */
-   const slotCols=studentGrid?Math.min(columns,3):r,rows=Math.ceil(r/slotCols);
+   const slotCols=studentGrid?Math.min(r,2):r,rows=Math.ceil(r/slotCols);
    const bw=Math.round(72*S),bh=Math.round(50*S),gap=Math.round(10*S);
    const sw=slotCols*bw+(slotCols+1)*gap,sh=Math.round(34*S)+rows*(bh+gap)+gap;
    needW=sw;height=itemsBottom+10+sh+8;
@@ -963,7 +964,7 @@ function gedCountFigure(scene,n,r,ordered,action,studentGrid=false){
      body=info.labels.map((label,i)=>{const y=y0+i*step;
        return `<g class="count-placement" data-placement="${kind}" data-variant="${kind==='board'?boardVariant:0}" transform="translate(${x0},${y}) scale(${k})" fill="none" stroke="${LN}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${shapes[kind](i,r)}</g><text x="${x0+cw+10}" y="${y+ch/2+5}" font-family="sans-serif" font-size="${Math.round(15*S)}" font-weight="700" fill="#111">${label}</text>`;}).join('');
    }else{
-     const slotCols=studentGrid?Math.min(columns,3):r,rows=Math.ceil(r/slotCols),PW=Math.round(112*S),RH=Math.round(ch+34*S);
+     const slotCols=studentGrid?Math.min(r,2):r,rows=Math.ceil(r/slotCols),PW=Math.round(112*S),RH=Math.round(ch+34*S);
      needW=slotCols*PW;height=y0+rows*RH+4;
      const fw=Math.max(itemsW,needW+20),x0=Math.round((fw-needW)/2);
      body=info.labels.map((label,i)=>{const x=x0+(i%slotCols)*PW+Math.round((PW-cw)/2),y=y0+Math.floor(i/slotCols)*RH;
