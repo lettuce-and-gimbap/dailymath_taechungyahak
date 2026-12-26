@@ -87,7 +87,7 @@ function GeoLogQ({rec}){
   const pick=choices?lqPickIdx(choices,rec.uAns):-1;
   return(<div className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
     <p className="text-base text-gray-800 leading-loose font-medium break-keep">{qTex?<TexHtml tex={qTex}/>:<QText v={rec.qTxt}/>}</p>
-    {graph&&<div className="flex justify-center"><GraphPreview q={{graph}}/></div>}
+    {graph&&<div className="flex justify-center"><GraphPreview q={{graph,q:rec.qFull||rec.qTxt}}/></div>}
     {choices
       ?<div className="grid grid-cols-1 gap-2">
         {choices.map((c,j)=><div key={j} className={`text-left text-base px-4 py-2.5 rounded-xl border-2 ${lqChoiceCls(j,ansIdx,pick)}`}>{LQ_ORD[j]} <TexHtml tex={geoTex(c)}/></div>)}
@@ -126,13 +126,13 @@ function ExamLogQ({rec,mock}){
   </div>);
   return(<div className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
     {(rec.topic||rec.meta?.type)&&<div className="inline-block bg-indigo-100 text-indigo-800 text-xs font-bold px-3 py-1 rounded-full">📚 {rec.topic||rec.meta?.type}</div>}
-    {sys&&<div className="flex justify-center"><GraphPreview q={{graph}}/></div>}
-    <div className="text-base font-bold text-gray-800 leading-relaxed break-keep">{mock?<QText v={rec.qFull}/>:rec.qFull}</div>
-    {graph&&!sys&&<div className="flex justify-center"><GraphPreview q={{graph}}/></div>}
+    {sys&&<div className="flex justify-center"><GraphPreview q={{graph,q:rec.qFull||rec.qTxt}}/></div>}
+    <div className="text-base font-bold text-gray-800 leading-relaxed break-keep"><span dangerouslySetInnerHTML={{__html:rec.qTex?examHtml(rec.qTex):plainMathHtml(rec.qFull)}}/></div>
+    {graph&&!sys&&<div className="flex justify-center"><GraphPreview q={{graph,q:rec.qFull||rec.qTxt}}/></div>}
     {need&&st.busy&&<LqLoading/>}
     <div className="flex flex-col gap-2">
       {choices.map((c,i)=><div key={i} className={`p-3 rounded-2xl border-2 text-base font-bold text-left leading-relaxed ${lqChoiceCls(i,ansIdx,pick)}`}>
-        <span>{LQ_ORD[i]}</span> <MathText v={c}/></div>)}
+        <span>{LQ_ORD[i]}</span> <span dangerouslySetInnerHTML={{__html:plainMathHtml(c)}}/></div>)}
     </div>
   </div>);
 }
@@ -147,7 +147,7 @@ function LqPlain({rec,note}){
   const graph=tryReconstructGraph(rec);
   return(<div className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
     <div className="text-base font-bold text-gray-800 leading-relaxed break-keep"><QText v={restoreQText(rec)||''}/></div>
-    {graph&&<div className="flex justify-center"><GraphPreview q={{graph}}/></div>}
+    {graph&&<div className="flex justify-center"><GraphPreview q={{graph,q:rec.qFull||rec.qTxt}}/></div>}
     <LqAnswers rec={rec}/>
     {note&&<LqNote>{note}</LqNote>}
   </div>);

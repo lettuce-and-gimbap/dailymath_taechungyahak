@@ -260,7 +260,7 @@ function genMidFrequency(){
       sol:[`줄기는 십의 자리, 잎은 일의 자리입니다.`,`줄기 ${S.cut/10} 이상인 잎의 개수를 모두 세면 ${cnt}개입니다. (전체 ${total}개)`]};
   }
   const S=pick(MID_FREQ_STORIES);
-  const k=5,ns=[];let N=pick([20,25,30,40]);
+  const k=5,ns=[];let N=pick(t==='rel'?[20,25]:[20,25,30,40]);   // 상대도수는 소수 둘째 자리에서 나누어떨어지는 수만(표에 0.2333… 이 찍히지 않게)
   /* 가운데 계급이 많고 양 끝이 적은 자연스러운 분포 */
   const wt=[1,2,3,2,1].map(v=>v+Math.random()*1.5),sw=wt.reduce((a,b)=>a+b,0);
   wt.forEach(v=>ns.push(Math.max(1,Math.round(v/sw*N))));
@@ -268,8 +268,8 @@ function genMidFrequency(){
   if(ns[2]<1)return genMidFrequency();
   const lab=i=>i===0?`${S.start+i*S.w}이상 ~ ${S.start+(i+1)*S.w}미만`:`${S.start+i*S.w} ~ ${S.start+(i+1)*S.w}`;
   if(t==='rel'){
-    const i=randInt(1,3),rel=ns[i]/N;
-    if(!Number.isInteger(rel*100)||(rel*10)%1)return genMidFrequency();
+    const ok=[1,2,3].filter(j=>ns[j]*10%N===0);if(!ok.length)return genMidFrequency();
+    const i=pick(ok),rel=ns[i]/N;
     const rows=ns.map((n,j)=>[lab(j),String(n),j===i?'a':String(n/N)]);rows.push(['합계',String(N),'1']);
     const ans=String(rel);
     const{choices,answer}=makeChoices(ans,[rel+0.1,rel-0.1,rel+0.2].filter(v=>v>0&&v<1).map(v=>String(Math.round(v*10)/10)));
