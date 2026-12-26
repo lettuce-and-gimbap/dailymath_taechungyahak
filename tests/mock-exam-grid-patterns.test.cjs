@@ -10,6 +10,7 @@ for(const file of [
   'js/core/utils.js',
   'js/generators/shared.js',
   'js/generators/high/geometry.js',
+  'js/worksheet/gedCore.js',
   'js/ui/examFig.js',
   'js/ui/examFigShapes.js'
 ]) vm.runInContext(fs.readFileSync(file,'utf8'),ctx,{filename:file});

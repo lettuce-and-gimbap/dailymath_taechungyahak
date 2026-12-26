@@ -96,18 +96,11 @@ function HomeworkSession({homework,userData,onUpdate,onDone}){
         </div>
         <div className="bg-white rounded-3xl p-5 shadow-md">
           <div className="inline-block bg-indigo-100 text-indigo-700 text-xs font-black px-3 py-1 rounded-full mb-3">{q.topic||homework.level||'검정고시'}</div>
-          {q.graph?.type==='system_eq'&&<div className="flex justify-center mb-3"><GraphPreview q={q}/></div>}
-          <div className="text-base font-bold text-gray-800 leading-relaxed">{q.q}</div>
-          {q.graph&&q.graph.type!=='system_eq'&&<div className="flex justify-center mt-3"><GraphPreview q={q}/></div>}
+          {/* 모의고사·문제풀기와 같은 시험지 모양 : 수식 · 그림 · 표 · 보기 */}
+          <MockQBody q={q} sel={selected} isGraded={phase==='feedback'} readOnly={phase==='feedback'} onPick={setSelected}/>
         </div>
         {phase==='question'&&(
           <div className="flex flex-col gap-3">
-            {q.choices.map((c,i)=>(
-              <button key={i} onClick={()=>setSelected(i)}
-                className={`p-4 rounded-2xl border-2 text-base font-bold transition-all text-left leading-relaxed ${selected===i?'border-indigo-500 bg-indigo-50 text-indigo-700':'border-gray-200 bg-white text-gray-700'}`}>
-                <span className="text-indigo-900 mr-1">{ORD[i]}</span> <MathText v={c}/>
-              </button>
-            ))}
             <button onClick={check} disabled={selected===null} className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-black text-lg disabled:opacity-40 active:scale-95 transition-all mt-2">
               제출하기 ✓
             </button>
@@ -117,12 +110,12 @@ function HomeworkSession({homework,userData,onUpdate,onDone}){
           <div className="space-y-3">
             <QuestionDifficultyBookmark userData={userData} source={`숙제 · ${q.topic||homework.title}`} question={{qFull:q.q,choices:q.choices,answerIdx:q.answer,explanation:Array.isArray(q.sol)?q.sol.join('\n'):'',graph:q.graph,meta:{type:q.topic||'숙제'}}}/>
             <div className={`rounded-2xl px-5 py-4 text-base font-bold flex items-center gap-3 ${selected===q.answer?'bg-green-50 text-green-700 border-2 border-green-300':'bg-red-50 text-red-700 border-2 border-red-300'}`}>
-              {selected===q.answer?'✅ 정답입니다! 잘했어요!':` ❌ 아쉬워요! 정답은 ${ORD[q.answer]} ${q.choices[q.answer]}입니다.`}
+              {selected===q.answer?'✅ 정답입니다! 잘했어요!':<span dangerouslySetInnerHTML={{__html:`❌ 아쉬워요! 정답은 ${ORD[q.answer]} ${plainMathHtml(q.choices[q.answer])}입니다.`}}/>}
             </div>
             {Array.isArray(q.sol)&&q.sol.length>0&&(
               <div className="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4">
                 <div className="text-xs font-black text-amber-600 mb-2">📖 풀이</div>
-                <div className="space-y-1">{q.sol.map((s,i)=><div key={i} className="text-sm text-gray-700 font-medium">{s}</div>)}</div>
+                <div className="space-y-1">{q.sol.map((s,i)=><div key={i} className="text-sm text-gray-700 font-medium" dangerouslySetInnerHTML={{__html:plainMathHtml(s)}}/>)}</div>
               </div>
             )}
             <button onClick={nextQ} className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-black text-lg active:scale-95 transition-all">

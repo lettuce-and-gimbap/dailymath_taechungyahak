@@ -71,6 +71,48 @@ var GS=(function(){
   const F='font-family="Jua, Gaegu, sans-serif"';
   const NAVY='#123a6b',RED='#c0272d',GREEN='#1b7f3b',GREY='#9aa7b8';
 
+  /* 그림 글자 너비 어림값(px). 태그는 빼고 센다. ^2 처럼 쓴 지수는 작게, √( ) 의 괄호는 그리지 않으므로 뺀다 */
+  function textW(str,fs){
+    const t=String(str).replace(/<[^>]*>/g,'').replace(/&[a-z]+;/g,'<').replace(/√\(([^()]*)\)/g,'√$1');
+    let w=0;
+    for(let i=0;i<t.length;i++){let ch=t[i],k=1;if(ch==='^'){ch=t[++i]||'';k=.68;}
+      w+=k*(/[가-힣]/.test(ch)?.95:/[A-Z]/.test(ch)?.72:/[(),.:' ]/.test(ch)?.33:/[−+=≤≥<>√-]/.test(ch)?.58:.54);}
+    return w*fs;
+  }
+  /* 이름표 자리 고르기 : 그림 안의 글자가 서로 겹치거나 선에 걸리거나 그림 밖으로 잘리지 않게 한다.
+     line·curve·block 으로 먼저 그린 것을 알려 두고, place(후보들,…) 을 부르면 가장 덜 부딪히는 후보를 돌려준다.
+     후보는 {x,y,a} (글자 기준점과 text-anchor) 이고 앞에 둔 후보일수록 우선한다. planeSVG 와 시험지 그림(examFig.js)이 함께 쓴다. */
+  function labelPlacer(W,H){
+    const boxes=[],pts=[];
+    const box=(c,w,fs)=>{const l=c.a==='middle'?c.x-w/2:c.a==='end'?c.x-w:c.x;return{l,r:l+w,t:c.y-fs*.76,b:c.y+fs*.08};};
+    const P={
+      line(x1,y1,x2,y2,k){const n=Math.max(1,Math.ceil(Math.hypot(x2-x1,y2-y1)/4));for(let i=0;i<=n;i++)pts.push([x1+(x2-x1)*i/n,y1+(y2-y1)*i/n,k||6]);},
+      curve(list,k){for(let i=1;i<list.length;i++)P.line(list[i-1][0],list[i-1][1],list[i][0],list[i][1],k);},
+      block(l,t,r,b,k){boxes.push({l,t,r,b,k:k||60});},
+      dot(x,y,r){P.block(x-r,y-r,x+r,y+r,60);},
+      cost(q){let v=0;
+        v+=40*(Math.max(0,3-q.l)+Math.max(0,q.r-W+3)+Math.max(0,3-q.t)+Math.max(0,q.b-H+3));
+        for(const o of boxes){const w=Math.min(q.r,o.r)-Math.max(q.l,o.l)+2,h=Math.min(q.b,o.b)-Math.max(q.t,o.t)+2;if(w>0&&h>0)v+=o.k*(.5+Math.min(4,w*h/40));}
+        for(const p of pts)if(p[0]>q.l-1&&p[0]<q.r+1&&p[1]>q.t-1&&p[1]<q.b+1)v+=p[2];
+        return v;},
+      /* step : 뒤 후보로 갈 때마다 더하는 값 */
+      place(cands,w,fs,step){let best=null,bv=Infinity;
+        cands.forEach((c,i)=>{const q=box(c,w,fs),v=P.cost(q)+(c.p!=null?c.p:i*(step==null?4:step));if(v<bv-1e-6){bv=v;best=[c,q];}});
+        boxes.push({...best[1],k:80});return best[0];},
+    };
+    return P;
+  }
+  /* 점 이름처럼 '점 둘레 아무 데나' 붙는 글자의 후보 8곳. dx,dy 의 부호 쪽부터 */
+  function around(x,y,fs,dx,dy,gap){
+    const g=gap||10,sx=dx<0?-1:1,sy=dy<0?-1:1;
+    const at=(hx,vy)=>({x:x+hx*(vy?g*.8:g+2),y:vy<0?y-g:vy>0?y+g+fs*.76:y+fs*.36,a:hx<0?'end':hx>0?'start':'middle'});
+    const near=[[sx,sy],[-sx,sy],[sx,-sy],[-sx,-sy],[0,sy],[sx,0],[0,-sy],[-sx,0]].map(c=>at(...c));
+    const far=[[sx,sy],[-sx,sy],[sx,-sy],[-sx,-sy]].map(([a,b])=>{const c=at(a,b);return{...c,x:c.x+a*7,y:c.y+b*7};});
+    /* '시작점'처럼 긴 이름은 가까운 자리가 모두 막힐 수 있다 → 한두 줄 더 떨어진 자리도 본다 */
+    const more=[1,1.9].flatMap(k=>[[sx,sy],[-sx,sy],[0,sy],[0,-sy],[sx,-sy],[-sx,-sy]].map(([a,b])=>{const c=at(a,b);return{...c,y:c.y+b*k*fs};}));
+    return near.concat(far,more).map((c,i)=>({...c,p:i*3}));
+  }
+
   /* 좌표평면
      g : {xmin,xmax,ymin,ymax,s?,grid?(기본 true),maxW?}
      items : [{t:'fn'|'circle'|'vline'|'hline'|'seg'|'pt'|'text'|'rangle'|'vdash', ...}] */
@@ -82,6 +124,9 @@ var GS=(function(){
     const X=x=>Math.round((pad+(x-xmin)*s)*10)/10,Y=y=>Math.round((pad+(ymax-y)*s)*10)/10;
     const id='gsclip'+(++UID);
     const fsz=Math.max(17,Math.min(24,Math.round(s*0.76)));
+    /* 눈금 숫자 : 칸보다 커지지 않게. x축의 −1 과 y축의 −1 은 원점 왼쪽 아래에서 만나므로 한도(m1)를 더 낮게 둔다 */
+    const tf=Math.max(15,Math.min(24,Math.round(s*.64))),m1=Math.max(13,Math.floor((s-4)/1.39));
+    const lp=labelPlacer(W,H),late=[];               // late : 도형을 다 그린 뒤 자리를 고르는 글자
     const L=(x1,y1,x2,y2,c,w,dash='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''} stroke-linecap="square"/>`;
     let o=`<svg class="plane" viewBox="0 0 ${W} ${H}" width="${W}" xmlns="http://www.w3.org/2000/svg" ${F}>`;
     o+=`<defs><clipPath id="${id}"><rect x="${X(xmin)-2}" y="${Y(ymax)-2}" width="${(xmax-xmin)*s+4}" height="${(ymax-ymin)*s+4}"/></clipPath></defs>`;
@@ -96,6 +141,8 @@ var GS=(function(){
     o+=`<polygon points="${X(0)},${Y(ymax)-20} ${X(0)-7},${Y(ymax)-7} ${X(0)+7},${Y(ymax)-7}" fill="#000"/>`;
     o+=`<text x="${X(xmax)+24}" y="${Y(0)+9}" font-size="${fsz+4}" font-style="italic">x</text>`;
     o+=`<text x="${X(0)+11}" y="${Y(ymax)-22}" font-size="${fsz+4}" font-style="italic">y</text>`;
+    lp.line(X(xmin)-14,Y(0),X(xmax)+14,Y(0),7);lp.line(X(0),Y(ymin)+14,X(0),Y(ymax)-14,7);
+    lp.block(X(xmax)+22,Y(0)-8,W,Y(0)+13);lp.block(X(0)+9,Y(ymax)-42,X(0)+11+fsz*.6,Y(ymax)-16);
     /* 눈금 */
     /* 좌표를 알려 주는 점(guide)의 x·y 값은 빨간 굵은 글씨로 그 자리의 검정 눈금 숫자를 '대신'한다 — 겹쳐 쓰면 둘 다 안 읽힌다 */
     const gX=new Set(),gY=new Set();
@@ -104,14 +151,21 @@ var GS=(function(){
       const step=(xmax-xmin)>14?2:1;
       /* 눈금 숫자도 [숫자·수식 크기](--ms)를 따른다. 칸 너비의 0.9배(px)를 넘지 않게 해서 옆 숫자('-6' 두 글자)와 겹치지 않는다 */
       const maxPx=Math.max(14,Math.floor(s*step*0.9));
-      const tk=`style="font-size:min(calc(var(--ms,1)*${fsz}px),${maxPx}px);font-weight:600"`;
-      for(let i=xmin;i<=xmax;i++){if(i===0||i%step)continue;o+=L(X(i),Y(0)-5,X(i),Y(0)+5,'#000',2.6);if(gX.has(i))continue;o+=`<text x="${X(i)}" y="${Y(0)+fsz+8}" font-size="${fsz}" ${tk} text-anchor="middle">${i}</text>`;}
-      for(let j=ymin;j<=ymax;j++){if(j===0||j%step)continue;o+=L(X(0)-5,Y(j),X(0)+5,Y(j),'#000',2.6);if(gY.has(j))continue;o+=`<text x="${X(0)-11}" y="${Y(j)+7}" font-size="${fsz}" ${tk} text-anchor="end">${j}</text>`;}
+      const cap=v=>v===-1?Math.min(m1,maxPx):maxPx;
+      const tk=v=>`font-size="${Math.min(tf,cap(v))}" style="font-size:min(calc(var(--ms,1)*${tf}px),${cap(v)}px);font-weight:600"`;
+      /* 자리는 학생이 글자를 가장 크게 켰을 때(cap)를 기준으로 비워 둔다 */
+      const keep=(x,y,a,v)=>{const f=Math.min(cap(v),tf*1.3),w=textW(v,f),l=a==='middle'?x-w/2:x-w;lp.block(l,y-f*.76,l+w,y+1,80);};
+      for(let i=xmin;i<=xmax;i++){if(i===0||i%step)continue;o+=L(X(i),Y(0)-5,X(i),Y(0)+5,'#000',2.6);if(gX.has(i))continue;const y=Y(0)+Math.min(tf,cap(i))+5;keep(X(i),y,'middle',i);o+=`<text x="${X(i)}" y="${y}" ${tk(i)} text-anchor="middle">${i}</text>`;}
+      for(let j=ymin;j<=ymax;j++){if(j===0||j%step)continue;o+=L(X(0)-5,Y(j),X(0)+5,Y(j),'#000',2.6);if(gY.has(j))continue;const y=Y(j)+Math.round(Math.min(tf,cap(j))*.36+(j===-1&&s<36?s*.16:0));keep(X(0)-9,y,'end',j);o+=`<text x="${X(0)-9}" y="${y}" ${tk(j)} text-anchor="end">${j}</text>`;}
     }
-    /* O 는 원점 바로 왼쪽 아래 구석에 작게 — 눈금 숫자(-1)와 붙어 '-1O' 처럼 보이지 않게 */
-    o+=`<text x="${X(0)-5}" y="${Y(0)+fsz-3}" font-size="${fsz-5}" text-anchor="end">O</text>`;
     /* 요소 */
-    let c='';
+    let c='',dots='';const seenX=new Set(),seenY=new Set();
+    /* 축 위의 값 자리 : x값은 축 아래 → 위, y값은 축 왼쪽 → 오른쪽 (flip 이면 거꾸로), 그다음 조금씩 비켜서 */
+    const axisAt=(ax,v,fs,flip)=>{
+      const out=[];
+      if(ax==='x'){const x=X(v),dn=Y(0)+fs*.76+7,up=Y(0)-9;for(const d of[0,-6,6,-12,12])(flip?[up,dn]:[dn,up]).forEach((y,i)=>out.push({x:x+d,y,a:'middle',p:i*9+Math.abs(d)*1.5}));}
+      else{const y=Y(v)+fs*.36;for(const d of[0,-6,6,-12,12])(flip?[1,-1]:[-1,1]).forEach((u,i)=>out.push({x:X(0)+u*10,y:y+d,a:u<0?'end':'start',p:i*9+Math.abs(d)*1.5}));}
+      return out;};
     for(const it of(items||[])){
       if(it.t==='fn'){
         const col=it.color||NAVY,w=it.width||(it.dash?2.6:4.2);
@@ -120,33 +174,54 @@ var GS=(function(){
         for(let k=0;k<=800;k++){const x=from+(to-from)*k/800,y=it.f(x);
           const ok=isFinite(y)&&!isNaN(y)&&y>=ymin-2&&y<=ymax+2;
           if(ok){d+=(open?' L ':' M ')+X(x)+' '+Y(y);open=true;}else open=false;}
+        if(!it.dash)for(const part of d.split(' M ')){const q=part.replace(/M|L/g,' ').trim().split(/\s+/).map(Number),li=[];for(let k=0;k+1<q.length;k+=2)li.push([q[k],q[k+1]]);if(li.length>1)lp.curve(li,3);}
         c+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" ${it.dash?`stroke-dasharray="${typeof it.dash==='string'?it.dash:'9 7'}"`:''}/>`;
       }
-      else if(it.t==='circle'){c+=`<circle cx="${X(it.cx)}" cy="${Y(it.cy)}" r="${it.r*s}" fill="none" stroke="${it.color||NAVY}" stroke-width="${it.width||4}"/>`;}
+      else if(it.t==='circle'){const li=[];for(let k=0;k<=48;k++)li.push([X(it.cx)+it.r*s*Math.cos(k*Math.PI/24),Y(it.cy)+it.r*s*Math.sin(k*Math.PI/24)]);lp.curve(li,5);c+=`<circle cx="${X(it.cx)}" cy="${Y(it.cy)}" r="${it.r*s}" fill="none" stroke="${it.color||NAVY}" stroke-width="${it.width||4}"/>`;}
       else if(it.t==='vline'){c+=L(X(it.x),Y(ymin),X(it.x),Y(ymax),it.color||RED,it.width||3,it.dash===undefined?'10 7':it.dash);
-        if(it.label)c+=`<text x="${X(it.x)+8}" y="${Y(ymax)+fsz+4}" font-size="${fsz+1}" fill="${it.color||RED}" font-style="italic">${it.label}</text>`;}
+        lp.line(X(it.x),Y(ymin),X(it.x),Y(ymax),5);
+        if(it.label){const x=X(it.x),t=Y(ymax)+fsz+4,b=Y(ymin)-8;late.push({s:it.label,fs:fsz+1,col:it.color||RED,it:1,c:[t,t+fsz+6,b,b-fsz-6].flatMap(y=>[{x:x+8,y,a:'start'},{x:x-8,y,a:'end'}])});}}
       else if(it.t==='hline'){c+=L(X(xmin),Y(it.y),X(xmax),Y(it.y),it.color||RED,it.width||3,it.dash===undefined?'10 7':it.dash);
-        if(it.label)c+=`<text x="${X(xmax)-8}" y="${Y(it.y)-8}" font-size="${fsz+1}" fill="${it.color||RED}" text-anchor="end" font-style="italic">${it.label}</text>`;}
+        lp.line(X(xmin),Y(it.y),X(xmax),Y(it.y),5);
+        if(it.label){const y=Y(it.y),up=y-8,dn=y+fsz+4;late.push({s:it.label,fs:fsz+1,col:it.color||RED,it:1,c:[{x:X(xmax)-8,y:up,a:'end'},{x:X(xmax)-8,y:dn,a:'end'},{x:X(xmin)+4,y:up,a:'start'},{x:X(xmin)+4,y:dn,a:'start'}]});}}
       else if(it.t==='vdash'){c+=L(X(it.x),Y(ymin),X(it.x),Y(ymax),it.color||'#000',1.8,'7 6');}
-      else if(it.t==='seg'){c+=L(X(it.x1),Y(it.y1),X(it.x2),Y(it.y2),it.color||NAVY,it.width||4,it.dash||'');}
+      else if(it.t==='seg'){lp.line(X(it.x1),Y(it.y1),X(it.x2),Y(it.y2),it.dash?1.5:4);c+=L(X(it.x1),Y(it.y1),X(it.x2),Y(it.y2),it.color||NAVY,it.width||4,it.dash||'');}
       else if(it.t==='pt'){
         const col=it.color||RED;
         if(it.guide){
           c+=L(X(it.x),Y(0),X(it.x),Y(it.y),col,1.8,'6 5')+L(X(0),Y(it.y),X(it.x),Y(it.y),col,1.8,'6 5');
           if(!it.nolabel){
-            if(it.x)c+=`<text x="${X(it.x)}" y="${Y(0)+fsz+8}" font-size="${fsz}" text-anchor="middle" fill="${col}" font-weight="700">${it.xl!==undefined?it.xl:nf(it.x)}</text>`;
-            if(it.y)c+=`<text x="${X(0)-11}" y="${Y(it.y)+7}" font-size="${fsz}" text-anchor="end" fill="${col}" font-weight="700" ${it.yl!==undefined?'font-style="italic"':''}>${it.yl!==undefined?it.yl:nf(it.y)}</text>`;
+            /* 값이 같은 점이 둘이면(대칭이동한 두 점, 범위 끝과 꼭짓점이 같은 점) 축의 숫자는 한 번만 쓴다 */
+            if(it.x&&!(it.xl===undefined&&seenX.has(it.x))){seenX.add(it.x);late.push({s:it.xl!==undefined?it.xl:nf(it.x),fs:it.x===-1?Math.min(fsz,m1):fsz,col,b:1,c:axisAt('x',it.x,it.x===-1?Math.min(fsz,m1):fsz),pr:0});}
+            if(it.y&&!(it.yl===undefined&&seenY.has(it.y))){seenY.add(it.y);late.push({s:it.yl!==undefined?it.yl:nf(it.y),fs:it.y===-1?Math.min(fsz,m1):fsz,col,b:1,it:it.yl!==undefined,c:axisAt('y',it.y,it.y===-1?Math.min(fsz,m1):fsz),pr:0});}
           }
         }
-        c+=`<circle cx="${X(it.x)}" cy="${Y(it.y)}" r="${it.r||7}" fill="${it.hollow?'#fff':col}" stroke="${col}" stroke-width="3.2"/>`;
+        /* 그림 가장자리의 점은 잘리지 않게 클립 밖에 그린다 */
+        const dot=`<circle cx="${X(it.x)}" cy="${Y(it.y)}" r="${it.r||7}" fill="${it.hollow?'#fff':col}" stroke="${col}" stroke-width="3.2"/>`;
+        if(it.x>=xmin&&it.x<=xmax&&it.y>=ymin&&it.y<=ymax){dots+=dot;lp.dot(X(it.x),Y(it.y),(it.r||7)+1);}else c+=dot;
         if(it.label){const dx=it.lx!==undefined?it.lx:12,dy=it.ly!==undefined?it.ly:-12;
-          c+=`<text x="${X(it.x)+dx}" y="${Y(it.y)+dy}" font-size="${fsz+3}" fill="${col}" font-weight="700">${it.label}</text>`;}
+          const px=X(it.x),py=Y(it.y);
+          const fs=/[가-힣]{2}/.test(it.label)?fsz-2:fsz+3;             // '시작점' 같은 낱말은 A·P 보다 작게
+          late.push({s:it.label,fs,col,b:1,c:[{x:px+dx,y:py+dy,a:'start',p:0},...around(px,py,fs,dx,dy,(it.r||7)+5)]});}
       }
-      else if(it.t==='text'){c+=`<text x="${X(it.x)}" y="${Y(it.y)}" font-size="${it.size||fsz}" fill="${it.color||'#111'}" text-anchor="${it.anchor||'start'}" ${it.italic?'font-style="italic"':''} ${it.halo?'paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round" font-weight="600"':''}>${it.s!==undefined?it.s:it.text}</text>`;}
+      else if(it.t==='text'){
+        const fs=it.size||fsz,a=it.anchor||'start',x=X(it.x),y=Y(it.y),str=it.s!==undefined?it.s:it.text;
+        /* ax:'x'|'y' = 축 위의 값(축 건너편으로만 옮긴다) · 그 밖의 글은 준 자리를 먼저 보고 조금씩 비켜 본다 */
+        const near=[[0,0],[0,-.5],[0,.5],[.5,0],[-.5,0],[.6,-.6],[-.6,-.6],[.6,.6],[-.6,.6],[0,-1.1],[0,1.1],[1.1,0],[-1.1,0],[1.2,-1.1],[-1.2,-1.1],[1.2,1.1],[-1.2,1.1],
+          ...[1.9,2.8,3.8].flatMap(k=>[[0,-k],[0,k],[k,-k*.6],[-k,-k*.6],[k,k*.6],[-k,k*.6],[k,0],[-k,0]])];
+        late.push({s:str,fs,col:it.color||'#111',it:it.italic,halo:it.halo,pr:it.ax?0:1,
+          c:it.ax?axisAt(it.ax,it.ax==='x'?it.x:it.y,fs,it.flip):it.fixed?[{x,y,a}]:near.map(([u,v],i)=>({x:x+u*fs,y:y+v*fs,a,p:i*3}))});}
       else if(it.t==='rangle'){const px=X(it.x),py=Y(it.y),k=9;const ux=it.u[0]*k,uy=-it.u[1]*k,vx=it.v[0]*k,vy=-it.v[1]*k;
         c+=`<path d="M ${px+ux} ${py+uy} L ${px+ux+vx} ${py+uy+vy} L ${px+vx} ${py+vy}" fill="none" stroke="#000" stroke-width="1.8"/>`;}
     }
-    o+=`<g clip-path="url(#${id})">${c}</g></svg>`;
+    o+=`<g clip-path="url(#${id})">${c}</g>${dots}`;
+    /* 글자는 맨 위에, 클립 없이. 축 위의 값 → 이름표 → 원점 O 순서로 자리를 고른다 */
+    late.sort((a,b)=>(a.pr==null?1:a.pr)-(b.pr==null?1:b.pr));
+    for(const t of late){const k=lp.place(t.c,textW(t.s,t.fs),t.fs);
+      o+=`<text x="${+k.x.toFixed(1)}" y="${+k.y.toFixed(1)}" font-size="${t.fs}" fill="${t.col}" text-anchor="${k.a}" ${t.it?'font-style="italic"':''} ${t.halo?'paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round" font-weight="600"':t.b?'paint-order="stroke" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" font-weight="700"':''}>${t.s}</text>`;}
+    /* O 는 원점 왼쪽 아래가 기본. 눈금 숫자나 곡선이 있으면 다른 구석으로 비킨다. 숫자 0 이나 지수처럼 보이지 않게 기울인 바탕체 */
+    const of=Math.max(14,Math.min(19,tf-3)),O=lp.place([[-1,1],[1,1],[-1,-1],[1,-1]].map(([u,v],i)=>({x:X(0)+u*5,y:Y(0)+(v>0?of*.76+5:-6),a:u<0?'end':'start',p:i*5})),of*.72,of);
+    o+=`<text x="${O.x}" y="${+O.y.toFixed(1)}" font-size="${of}" text-anchor="${O.a}" font-family="'Times New Roman','Noto Serif',serif" font-style="italic">O</text></svg>`;
     return o;
   }
 
@@ -806,6 +881,6 @@ ${SHEET_CSS}
 
   return{nf,par,xm,ym,tail,esc,tex,pr,rnd,pick,nz,CIRC,isInt,sqrtTex,sqrtTxt,shuffle,shuffleWith,mulberry,term,poly,
     numChoices,stepChoices,pickChoices,coordChoices,choicesHTML,
-    planeSVG,keyPointSVG,PGBREAK,synthSVG,numlineSVG,divSVG,mapSVG,vennSVG,renderTex,mathDialog,fmt,openMath,mathClick,mdShortcut,plainPaste,editKey,sizeStep,cleanHtml,FONTS,fontStack,loadFonts,sheetVars,setSize,setAlign,setFont,histFocus,histInput,undo,EDIT_COLORS,EDIT_HL,markKw,conceptHTML,conceptMode,probHTML,bodyHTML,docHTML,SHEET_CSS,
+    textW,labelPlacer,around,planeSVG,keyPointSVG,PGBREAK,synthSVG,numlineSVG,divSVG,mapSVG,vennSVG,renderTex,mathDialog,fmt,openMath,mathClick,mdShortcut,plainPaste,editKey,sizeStep,cleanHtml,FONTS,fontStack,loadFonts,sheetVars,setSize,setAlign,setFont,histFocus,histInput,undo,EDIT_COLORS,EDIT_HL,markKw,conceptHTML,conceptMode,probHTML,bodyHTML,docHTML,SHEET_CSS,
     NAVY,RED,GREEN,GREY};
 })();

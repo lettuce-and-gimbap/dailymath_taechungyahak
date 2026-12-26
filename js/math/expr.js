@@ -90,16 +90,8 @@ function geoTex(v){
   s=s.replace(/^\((-?\d+), ?(-?\d+)\)$/,'($1,\\ $2)');      // 좌표
   return'$'+s+'$';
 }
-/* 글 속에 섞인 수식 조각만 골라 $…$ 로 감싼다 (풀이 줄 등) */
-function inlineGeoTex(v){
-  return String(v)
-    .replace(/(\d+)\/√(\d+)/g,(_,a,b)=>`$\\dfrac{${a}}{\\sqrt{${b}}}$`)
-    .replace(/√\(([^)]+)\)/g,(_,a)=>`$\\sqrt{${_texCore(a)}}$`)
-    .replace(/√(\d+)/g,(_,a)=>`$\\sqrt{${a}}$`)
-    .replace(/\(([xy])([−+-])(\d+|[a-z])\)²/g,(_,a,o,b)=>`$(${a}${o==='−'?'-':o}${b})^2$`)
-    .replace(/([xy])²/g,'$$$1^2$$').replace(/r²/g,'$r^2$')
-    .replace(/([0-9])²/g,'$$$1^2$$')
-    .replace(/\$\$/g,'$ $');   // 붙어 있는 두 조각이 $$(블록)로 읽히지 않게
-}
+/* 글 속에 섞인 수식 조각만 골라 $…$ 로 감싼다 (풀이 줄 등).
+   예전에는 정규식으로 조각조각 바꿔 √((3−1)²+2²) 처럼 겹친 식이 'r²) =' 로 깨졌다 → 괄호 짝을 맞추는 toExamTex(examTex.js)를 같이 쓴다 */
+function inlineGeoTex(v){return/\$/.test(String(v))?String(v):toExamTex(v);}
 /* TeX 표시를 HTML 로 — 클릭 영역 안에서도 쓰는 짧은 컴포넌트 */
 function TexHtml({tex,className}){return<span className={className} dangerouslySetInnerHTML={{__html:autoMathHtml(tex)}}/>;}

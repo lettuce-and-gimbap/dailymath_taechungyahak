@@ -58,7 +58,7 @@ function _exRunTex(r){
   s=s.replace(_EX_UNIT,(m,d,u)=>`${d}\\,\\mathrm{${u.replace('²','^2')}}`);
   /* 괄호·분수·글자 뒤 단위 : (4+a)cm² · (500x+100)g · acm — 곱한 글자(이탤릭)로 읽히지 않게. f(x)g(x) 의 g 는 건드리지 않는다 */
   s=s.replace(/([)}])\s?(cm|km|mm|mg|kg|mL|g|L)(?![A-Za-z(])/g,'$1\\,\\mathrm{$2}');
-  s=s.replace(/(?<![A-Za-z\\])([a-z])(cm|km|mm|kg|mg)(?![A-Za-z])/g,'$1\\,\\mathrm{$2}');
+  s=s.replace(/(?<![A-Za-z\\])([a-z])\s?(cm|km|mm|kg|mg)(?![A-Za-z])/g,'$1\\,\\mathrm{$2}');
   /* 삼각비 */
   s=s.replace(/\b(sin|cos|tan)\s*/g,'\\$1 ');
   /* 대문자 이름 : 길이(AB=…, =AB)는 윗줄, 나머지는 바로 선 글씨 */
@@ -70,6 +70,7 @@ function _exRunTex(r){
   /* 기호 */
   s=s.replace(/[×÷≤≥≠∪∩∘∠△∆αβπ…⋯·→∈⊂∅≒∞∽□]/g,c=>_EX_SYM[c]);
   s=s.replace(/°/g,'^{\\circ}').replace(/′/g,"'");
+  s=s.replace(/(\d) {2,}(?=\d)/g,'$1\\;\\;');                  // 줄기와 잎 : 잎끼리 띄운 자리를 지킨다 ('5   9' 가 59 로 붙지 않게)
   s=s.replace(/,\s+/g,',\\ ').replace(/:/g,'\\,:\\,');
   return s.trim();
 }
@@ -79,6 +80,10 @@ function toExamTex(plain){
   if(plain==null)return'';
   const str=String(plain);
   let out='',i=0;
+  /* 'x+y=3, x−y=1' · 'a+2=0 → a=−2' 처럼 쉼표·화살표로 늘어놓은 식은 따로따로 감싼다 — 한 덩어리로 두면 좁은 화면에서 식 가운데가 꺾인다 */
+  const cut=run=>{const a=[];let d=0,st=0;for(let k=0;k<run.length;k++){const c=run[k];if('([{'.includes(c))d++;else if(')]}'.includes(c))d--;
+      else if(d===0&&(c===','&&run[k+1]===' '||c==='→'&&run[k-1]===' '&&run[k+1]===' ')){a.push([run.slice(st,k).trim(),c===','?', ':' → ']);st=k+1;}}
+    a.push([run.slice(st).trim(),'']);return a.every(p=>/[A-Za-z0-9∠∅…⋯]/.test(p[0]))?a:[[run,'']];};
   while(i<str.length){
     if(!_EX_MCH.test(str[i])){out+=str[i++];continue;}
     let j=i;while(j<str.length&&_EX_MCH.test(str[j]))j++;
@@ -90,7 +95,7 @@ function toExamTex(plain){
     const peelR=()=>{const m=run.match(/[\s,.:']+$/);if(m){tail=m[0]+tail;run=run.slice(0,-m[0].length);return true;}
       if(run.endsWith(')')){let d=0;for(const c of run){if(c==='(')d++;else if(c===')')d--;}if(d<0){tail=')'+tail;run=run.slice(0,-1);return true;}}return false;};
     while(peelL()||peelR());
-    if(run&&/[A-Za-z0-9√²³⁻∠°αβπ]/.test(run))out+=lead+'$'+_exRunTex(run)+'$'+tail;
+    if(run&&/[A-Za-z0-9√²³⁻∠°αβπ]/.test(run))out+=lead+cut(run).map(p=>'$'+_exRunTex(p[0])+'$'+p[1]).join('')+tail;
     else out+=lead+run+tail;
     i=j;
   }
@@ -101,14 +106,30 @@ function toExamTex(plain){
 function examHtml(tex){
   if(!tex)return'';
   const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  return String(tex).split(/(\$[^$]+\$)/g).map(p=>{
+  let hold='';
+  const parts=String(tex).split(/(\$[^$]+\$)/g);
+  return parts.map((p,i)=>{
     if(p.length>1&&p[0]==='$'&&p[p.length-1]==='$'){
-      const e=p.slice(1,-1);
-      try{return window.katex?window.katex.renderToString(e,{throwOnError:false,strict:false}):`<i>${esc(e)}</i>`;}catch(_){return`<i>${esc(e)}</i>`;}
+      const e=p.slice(1,-1);let h;
+      try{h=window.katex?window.katex.renderToString(e,{throwOnError:false,strict:false}):`<i>${esc(e)}</i>`;}catch(_){h=`<i>${esc(e)}</i>`;}
+      /* 짧은 식은 가운데서 줄이 바뀌지 않게, 바로 붙은 조사('축의', '이고,')와도 떨어지지 않게 한 덩어리로 묶는다 */
+      /* 어림 너비(글자 크기의 몇 배) : 연산 기호는 양옆 빈칸까지, 루트는 기호 너비까지 센다 */
+      const len=e.replace(/\\sqrt/g,'WW').replace(/\\(?:times|div|cup|cap|circ|to|le|ge|ne)\b/g,'+').replace(/\\(?:dfrac|mathrm|overline|bar|dot)\b|\\,/g,'').replace(/\\[a-zA-Z]+/g,'W').replace(/[{}^_\s]/g,'')
+        .split('').reduce((n,c)=>n+(/[+\-=<>]/.test(c)?1.25:/[A-Z]/.test(c)?.75:/[(),.|]/.test(c)?.36:.5),0);
+      const pre=hold;hold='';
+      if(len>10.5)return esc(pre)+h;
+      const m=(parts[i+1]||'').match(/^[가-힣,.?)]{1,4}(?![가-힣])/);
+      if(m)parts[i+1]=parts[i+1].slice(m[0].length);
+      return`<span style="white-space:nowrap">${esc(pre)}${h}${m?esc(m[0]):''}</span>`;
     }
-    return esc(p).replace(/\n/g,'<br/>');
+    /* '(빗변)² = …' 처럼 닫는 괄호로 시작하는 식은 앞 낱말과 한 덩어리로 */
+    let t=parts[i];const w=/^\$\)/.test(parts[i+1]||'')&&t.match(/\(?[가-힣]{1,5}$/);
+    if(w){hold=w[0];t=t.slice(0,-hold.length);}
+    return esc(t).replace(/\n/g,'<br/>');
   }).join('');
 }
+/* 해설·기록처럼 평문과 $…$·꾸밈 태그가 섞여 들어오는 글 → HTML. 평문이면 시험지 모양 수식으로 바꾼다 */
+var plainMathHtml=s=>{const t=String(s==null?'':s);return/[$\\]|<\/?(b|i|br|span|div|sup|sub)\b[^>]*>/i.test(t)?autoMathHtml(t):examHtml(toExamTex(t));};
 /* 문항의 글 · 보기를 시험지 모양 HTML 로 (qTex 가 있으면 그것을 쓴다) */
 var examQHtml=q=>examHtml(q.qTex||toExamTex(q.q));
 var examChoiceHtml=c=>examHtml(toExamTex(c));

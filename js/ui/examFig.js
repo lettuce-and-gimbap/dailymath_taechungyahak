@@ -48,8 +48,12 @@ function exfPlane(win,opt){
   const W=Math.round((xmax-xmin)*u+pad*2),H=Math.round((ymax-ymin)*uY+pad*2);
   const X=x=>+(pad+(x-xmin)*u).toFixed(1),Y=y=>+(pad+(ymax-y)*uY).toFixed(1);
   const FS=opt.fs||22;
-  const el=[],top=[],labels=[];
-  const P={u,X,Y,W,H,FS,
+  const el=[],top=[],labels=[],axis=[];
+  /* 글자 자리는 svg() 에서 한꺼번에 고른다 (GS.labelPlacer) : 축 위의 값 → 이름표 → 원점 O.
+     그래야 글자끼리, 글자와 곡선·점이 겹치지 않는다. t.c = 후보 자리들 */
+  const G=GS,lp=G.labelPlacer(W,H);let origin=null;
+  const lab=(s,fs,c,o)=>labels.push({s,fs,c,...(o||{})});
+  const P={u,X,Y,W,H,FS,lp,
     /* 모눈 (중학교 좌표 읽기) */
     grid(step){step=step||1;for(let i=Math.ceil(xmin);i<=xmax;i+=step)el.push(`<line x1="${X(i)}" y1="${Y(ymin)}" x2="${X(i)}" y2="${Y(ymax)}" stroke="#c9ced8" stroke-width="1"/>`);
       for(let j=Math.ceil(ymin);j<=ymax;j+=step)el.push(`<line x1="${X(xmin)}" y1="${Y(j)}" x2="${X(xmax)}" y2="${Y(j)}" stroke="#c9ced8" stroke-width="1"/>`);},
@@ -57,42 +61,59 @@ function exfPlane(win,opt){
     axes(ticks,o){
       o=o||{};
       const ax=`stroke="#111" stroke-width="1.8"`;
-      el.push(`<line x1="${X(xmin)-10}" y1="${Y(0)}" x2="${X(xmax)+12}" y2="${Y(0)}" ${ax}/><polygon points="${X(xmax)+20},${Y(0)} ${X(xmax)+9},${Y(0)-5} ${X(xmax)+9},${Y(0)+5}" fill="#111"/>`);
-      el.push(`<line x1="${X(0)}" y1="${Y(ymin)+10}" x2="${X(0)}" y2="${Y(ymax)-12}" ${ax}/><polygon points="${X(0)},${Y(ymax)-20} ${X(0)-5},${Y(ymax)-9} ${X(0)+5},${Y(ymax)-9}" fill="#111"/>`);
-      labels.push(`<text x="${X(xmax)+14}" y="${Y(0)+FS+2}" font-size="${FS}" font-style="italic" font-family="${EXF_SERIF}">x</text>`);
-      labels.push(`<text x="${X(0)+9}" y="${Y(ymax)-8}" font-size="${FS}" font-style="italic" font-family="${EXF_SERIF}">y</text>`);
-      labels.push(`<text x="${X(0)+(o.right?6:-6)}" y="${Y(0)+(o.up?-7:FS)}" font-size="${FS}" text-anchor="${o.right?'start':'end'}" font-family="${EXF_SERIF}" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">O</text>`);
-      if(ticks){const fs=Math.min(FS-2,u*0.62);
+      axis.push(`<line x1="${X(xmin)-10}" y1="${Y(0)}" x2="${X(xmax)+12}" y2="${Y(0)}" ${ax}/><polygon points="${X(xmax)+20},${Y(0)} ${X(xmax)+9},${Y(0)-5} ${X(xmax)+9},${Y(0)+5}" fill="#111"/>`);
+      axis.push(`<line x1="${X(0)}" y1="${Y(ymin)+10}" x2="${X(0)}" y2="${Y(ymax)-12}" ${ax}/><polygon points="${X(0)},${Y(ymax)-20} ${X(0)-5},${Y(ymax)-9} ${X(0)+5},${Y(ymax)-9}" fill="#111"/>`);
+      lp.line(X(xmin)-10,Y(0),X(xmax)+20,Y(0),6);lp.line(X(0),Y(ymin)+10,X(0),Y(ymax)-20,6);
+      lab('x',FS,[{x:X(xmax)+14,y:Y(0)+FS-2,a:'start'},{x:X(xmax)+12,y:Y(0)-10,a:'start'}],{it:1,pr:0});
+      lab('y',FS,[{x:X(0)+9,y:Y(ymax)-8,a:'start'},{x:X(0)-9,y:Y(ymax)-8,a:'end'}],{it:1,pr:0});
+      origin={sx:o.right?1:-1,sy:o.up?-1:1};
+      if(ticks){const fs=Math.min(FS-2,u*0.62);origin.fs=Math.min(FS,fs);
         for(let i=Math.ceil(xmin);i<=xmax;i++){if(!i)continue;el.push(`<line x1="${X(i)}" y1="${Y(0)-4}" x2="${X(i)}" y2="${Y(0)+4}" stroke="#111" stroke-width="1.5"/>`);
-          labels.push(`<text x="${X(i)}" y="${Y(0)+fs+5}" font-size="${fs}" text-anchor="middle" font-family="${EXF_SERIF}">${i<0?'−'+(-i):i}</text>`);}
+          lab(P.num(i),fs,[{x:X(i),y:Y(0)+fs+2,a:'middle'}],{pr:0});}
         for(let j=Math.ceil(ymin);j<=ymax;j++){if(!j)continue;el.push(`<line x1="${X(0)-4}" y1="${Y(j)}" x2="${X(0)+4}" y2="${Y(j)}" stroke="#111" stroke-width="1.5"/>`);
-          labels.push(`<text x="${X(0)-7}" y="${Y(j)+fs*0.36}" font-size="${fs}" text-anchor="end" font-family="${EXF_SERIF}">${j<0?'−'+(-j):j}</text>`);}}
+          lab(P.num(j),fs,[{x:X(0)-7,y:Y(j)+fs*0.36,a:'end'}],{pr:0});}}
     },
-    fn(f,from,to,o){o=o||{};let d='',open=false;const N=400;
+    fn(f,from,to,o){o=o||{};let d='',open=false,prev=null;const N=400;
       for(let k=0;k<=N;k++){const x=from+(to-from)*k/N,y=f(x);const ok=isFinite(y)&&y>=ymin-3&&y<=ymax+3;
-        if(ok){d+=(open?' L ':' M ')+X(x)+' '+Y(y);open=true;}else open=false;}
+        if(ok){d+=(open?' L ':' M ')+X(x)+' '+Y(y);if(open&&prev)lp.line(prev[0],prev[1],X(x),Y(y),o.dash?1:3);prev=[X(x),Y(y)];open=true;}else open=false;}
       el.push(`<path d="${d}" fill="none" stroke="${o.color||'#111'}" stroke-width="${o.w||2.6}" ${o.dash?`stroke-dasharray="${o.dash}"`:''} stroke-linecap="round"/>`);},
-    seg(x1,y1,x2,y2,o){o=o||{};el.push(`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${o.color||'#111'}" stroke-width="${o.w||2.4}" ${o.dash?`stroke-dasharray="${o.dash}"`:''}/>`);},
-    vline(x,o){P.seg(x,ymin,x,ymax,o);},hline(y,o){P.seg(xmin,y,xmax,y,o);},
-    circle(cx,cy,r,o){o=o||{};el.push(`<circle cx="${X(cx)}" cy="${Y(cy)}" r="${r*u}" fill="${o.fill||'none'}" stroke="#111" stroke-width="${o.w||2.4}"/>`);},
-    dot(x,y,o){o=o||{};top.push(`<circle cx="${X(x)}" cy="${Y(y)}" r="${o.r||5.5}" fill="${o.hollow?'#fff':'#111'}" stroke="#111" stroke-width="2"/>`);},
+    seg(x1,y1,x2,y2,o){o=o||{};lp.line(X(x1),Y(y1),X(x2),Y(y2),o.dash?1:4);el.push(`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${o.color||'#111'}" stroke-width="${o.w||2.4}" ${o.dash?`stroke-dasharray="${o.dash}"`:''}/>`);},
+    vline(x,o){P.seg(x,ymin,x,ymax,o);lp.line(X(x),Y(ymin),X(x),Y(ymax),5);},hline(y,o){P.seg(xmin,y,xmax,y,o);lp.line(X(xmin),Y(y),X(xmax),Y(y),5);},
+    circle(cx,cy,r,o){o=o||{};{const li=[];for(let k=0;k<=48;k++)li.push([X(cx)+r*u*Math.cos(k*Math.PI/24),Y(cy)+r*u*Math.sin(k*Math.PI/24)]);lp.curve(li,5);}el.push(`<circle cx="${X(cx)}" cy="${Y(cy)}" r="${r*u}" fill="${o.fill||'none'}" stroke="#111" stroke-width="${o.w||2.4}"/>`);},
+    dot(x,y,o){o=o||{};lp.dot(X(x),Y(y),(o.r||5.5)+1);top.push(`<circle cx="${X(x)}" cy="${Y(y)}" r="${o.r||5.5}" fill="${o.hollow?'#fff':'#111'}" stroke="#111" stroke-width="2"/>`);},
     /* 점에서 두 축으로 점선 */
     guide(x,y){if(y)P.seg(x,0,x,y,{w:1.4,dash:'5 5',color:'#444'});if(x)P.seg(0,y,x,y,{w:1.4,dash:'5 5',color:'#444'});},
     /* 글자. math:true 면 exfMath, 아니면 그대로 */
     text(x,y,s,o){o=o||{};const fs=o.size||FS;
-      labels.push(`<text x="${(o.px!=null?o.px:X(x))+(o.dx||0)}" y="${(o.py!=null?o.py:Y(y))+(o.dy||0)}" font-size="${fs}" text-anchor="${o.anchor||'middle'}" font-family="${o.sans?EXF_SANS:EXF_SERIF}" ${o.bold?'font-weight="700"':''} paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">${o.math?exfMath(s,fs):s}</text>`);},
+      lab(s,fs,o.cands||[{x:(o.px!=null?o.px:X(x))+(o.dx||0),y:(o.py!=null?o.py:Y(y))+(o.dy||0),a:o.anchor||'middle'}],{math:o.math,sans:o.sans,bold:o.bold,pr:o.cands?2:1});},
+    /* 점 이름 : 점 둘레 후보 중 겹치지 않는 곳에. dx,dy 는 먼저 볼 쪽 */
+    name(x,y,s,dx,dy,o){P.text(x,y,s,{...(o||{}),cands:G.around(X(x),Y(y),(o&&o.size)||FS,dx,dy,9)});},
+    /* 직선·곡선 이름표 : f 를 따라 그림 안에 보이는 곳마다 위·아래 후보를 둔다. t0~t1 = 먼저 볼 x 구간의 시작과 끝 */
+    along(f,s,t0,t1,o){const fs=(o&&o.size)||FS,w=G.textW(s,fs),c=[];
+      for(let i=0;i<=16;i++){const x=t0+(t1-t0)*i/16,y=f(x);if(!isFinite(y)||y>ymax||y<ymin)continue;
+        const dy=(f(x+.05)-f(x-.05))/.1,up=dy>=0?-1:1;                       // 기울기에 맞춰 선에서 가까운 쪽
+        [[up,-8],[-up,fs*.76+8]].forEach(([h,v],k)=>{for(const g of[6,14])c.push({x:X(x)+h*g,y:Y(y)+(v<0?v:v),a:h<0?'end':'start',p:i*1.5+k*2+(g>6?3:0)});});}
+      P.text(0,0,s,{...(o||{}),cands:c.length?c:[{x:W/2,y:fs+4,a:'middle'}]});},
     num(v){return v<0?'−'+(-v):String(v);},
     /* x축 값(점 아래) · y축 값(축 왼쪽) — 겹치지 않게 기억해 둔다 */
-    xval(x,s,below){if(!x&&s==null)return;if(P._xs.some(t=>Math.abs(t-x)*u<FS*0.9))return;P._xs.push(x);
-      if(below!==false&&below!=='force'&&x<0&&(X(0)-X(x))<FS*1.6)below=false;            // O 글자와 겹치면 축 위로
-      P.text(x,0,s!=null?s:P.num(x),{dy:below===false?-8:FS+4});},
-    yval(y,s,right){if(!y&&s==null)return;if(P._ys.some(t=>Math.abs(t-y)*uY<FS*0.8))return;P._ys.push(y);
-      if(!right&&y<0&&(Y(y)-Y(0))<FS*1.4)right=true;
-      P.text(0,y,s!=null?s:P.num(y),{anchor:right?'start':'end',dx:right?8:-8,dy:FS*0.36});},
+    xval(x,s,below){if(!x&&s==null)return;if(P._xs.includes(x))return;P._xs.push(x);
+      const c=[],dn=Y(0)+FS*.76+7,up=Y(0)-8;
+      for(const d of[0,-6,6,-12,12])(below===false?[up,dn]:[dn,up]).forEach((y,i)=>c.push({x:X(x)+d,y,a:'middle',p:i*8+Math.abs(d)*1.5}));
+      lab(s!=null?s:P.num(x),FS,c,{pr:1});},
+    yval(y,s,right){if(!y&&s==null)return;if(P._ys.includes(y))return;P._ys.push(y);
+      const c=[];
+      for(const d of[0,-6,6,-12,12])(right?[1,-1]:[-1,1]).forEach((h,i)=>c.push({x:X(0)+h*8,y:Y(y)+FS*.36+d,a:h<0?'end':'start',p:i*8+Math.abs(d)*1.5}));
+      lab(s!=null?s:P.num(y),FS,c,{pr:1});},
     _xs:[],_ys:[],
-    svg(){return`<svg class="exfig" viewBox="0 0 ${W} ${H}" width="${W}" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto">`
+    svg(){
+      const tx=(t,k)=>`<text x="${+k.x.toFixed(1)}" y="${+k.y.toFixed(1)}" font-size="${t.fs}" text-anchor="${k.a}" font-family="${t.sans?EXF_SANS:EXF_SERIF}" ${t.it?'font-style="italic"':''} ${t.bold?'font-weight="700"':''} paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">${t.math?exfMath(t.s,t.fs):t.s}</text>`;
+      let txt='';
+      labels.sort((a,b)=>a.pr-b.pr).forEach(t=>{txt+=tx(t,lp.place(t.c,G.textW(t.s,t.fs),t.fs));});
+      if(origin){const fs=origin.fs||FS,{sx,sy}=origin,at=(h,v,p)=>({x:X(0)+h*6,y:Y(0)+(v>0?fs*.76+5:-7),a:h<0?'end':'start',p});
+        txt+=tx({s:'O',fs},lp.place([at(sx,sy,0),at(-sx,sy,6),at(sx,-sy,7),at(-sx,-sy,9)],fs*.72,fs));}
+      return`<svg class="exfig" viewBox="0 0 ${W} ${H}" width="${W}" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto">`
       +`<rect width="${W}" height="${H}" fill="#fff"/><defs><clipPath id="exc${++exfPlane.n}"><rect x="${X(xmin)-12}" y="${Y(ymax)-12}" width="${(xmax-xmin)*u+24}" height="${(ymax-ymin)*uY+24}"/></clipPath></defs>`
-      +`<g clip-path="url(#exc${exfPlane.n})">${el.join('')}</g>${top.join('')}${labels.join('')}</svg>`;}
+      +`<g clip-path="url(#exc${exfPlane.n})">${el.join('')}</g>${axis.join('')}${top.join('')}${txt}</svg>`;}
   };
   return P;
 }
@@ -108,6 +129,8 @@ var EXAM_FIG={
     const{a,p,ds,de}=g,k=g.q,F=x=>a*(x-p)**2+k;
     const mid=/그래프에 대한 설명|식으로 옳은/.test(q&&q.q||'');      // 중학교 '그래프 설명' — 꼭짓점·절편을 보여 준다
     const xs=[ds,de,p],ys=[F(ds),F(de),k];
+    if(mid){                                                        // 꼭짓점 둘레만 — 범위가 넓으면 세로 한 칸이 너무 작아 숫자끼리 붙는다
+      const hw=Math.max(1.4,Math.abs(p)+.4,...(g.show||[]).map(([x])=>Math.abs(x-p)+.4));xs.splice(0,3,p-hw+1,p+hw-1);ys.splice(0,3,k,F(p+hw-1));}
     const w=exfWin(xs,ys,1);
     /* 곡선이 그림 위·아래로 잘리지 않게 : 창 양 끝에서의 곡선 높이까지 세로 범위에 넣는다 */
     const ye=[F(w.xmin),F(w.xmax)];w.ymax=Math.max(w.ymax,k+1,...ye.map(v=>v+0.5));w.ymin=Math.min(w.ymin,k-1,...ye.map(v=>v-0.5));
@@ -145,8 +168,10 @@ var EXAM_FIG={
     let top=Math.min(y0,y1)-12,bot=Math.max(y0,y1)+P.FS+4;
     if(bot-top<P.FS*2.2){const m=(top+bot)/2;top=m-P.FS*1.1;bot=m+P.FS*1.1;}
     top=Math.max(top,P.FS+4);bot=Math.min(bot,P.H-6);
-    P.text(lx,0,up1?n1:n2,{math:true,anchor:'end',py:bot,size:20});
-    P.text(lx,0,up1?n2:n1,{math:true,anchor:'end',py:top,size:20});
+    /* 축이나 곡선에 걸리면 바깥쪽(위 이름표는 위로, 아래 이름표는 아래로)과 왼쪽으로 조금씩 비킨다 */
+    const cands=(y,h)=>[0,8,16,24,32].flatMap((d,i)=>[0,-24,-48,-72].map((e,j)=>({x:P.X(lx)+e,y:y+h*d,a:'end',p:i*5+j*4})));
+    P.text(lx,0,up1?n1:n2,{math:true,cands:cands(bot,1),size:20});
+    P.text(lx,0,up1?n2:n1,{math:true,cands:cands(top,-1),size:20});
     return P.svg();
   },
   /* 유리함수 : 점근선 x=p, y=q (점선) 과 두 갈래 곡선 */
@@ -241,7 +266,7 @@ var EXAM_FIG={
     const P=exfPlane(w,{unit:40});P.axes(false);
     P.fn(fx,w.xmin,w.xmax,{w:2.6});
     P.seg(ptX,ptY,hx,hy,{w:1.6,dash:'6 5',color:'#333'});P.dot(ptX,ptY);P.dot(hx,hy,{r:3.5});
-    P.text(ptX,ptY,'P',{dx:12,dy:-10,anchor:'start'});
+    P.name(ptX,ptY,'P',1,-1);
     return P.svg();
   },
   /* 두 점 사이의 거리 : A, B 와 선분, 두 축으로 점선과 좌표값 */
@@ -251,7 +276,7 @@ var EXAM_FIG={
     P.seg(x1,y1,x2,y2,{w:2.8});
     [[x1,y1,'A'],[x2,y2,'B']].forEach(([x,y,n])=>{P.dot(x,y);P.guide(x,y);if(x)P.xval(x,null,y<0?false:true);if(y)P.yval(y,null,x<0);
       const right=x===0?true:x>=(x1+x2)/2;     // y축 위의 점은 이름을 오른쪽에 (y값 글자와 겹치지 않게)
-      P.text(x,y,n,{dx:right?12:-12,dy:-10,anchor:right?'start':'end'});});
+      P.name(x,y,n,right?1:-1,-1);});
     return P.svg();
   },
   /* 점의 대칭이동 : 점 P 와 대칭축(직선 y=x 등은 점선 이름표) — 옮긴 점은 그리지 않는다 */
@@ -259,10 +284,10 @@ var EXAM_FIG={
     const{px,py,sym}=g;
     const m=Math.max(Math.abs(px),Math.abs(py))+1.5;
     const P=exfPlane({xmin:-m,xmax:m,ymin:-m,ymax:m},{unit:Math.min(44,300/(2*m))});P.axes(false);
-    if(sym==='y=x'){P.fn(x=>x,-m,m,{w:1.8,dash:'7 6',color:'#333'});P.text(m-0.4,m-0.4,'y=x',{math:true,anchor:'end',dy:20});}
-    if(sym==='y=-x'){P.fn(x=>-x,-m,m,{w:1.8,dash:'7 6',color:'#333'});P.text(m-0.4,-m+0.4,'y=−x',{math:true,anchor:'end',dy:-8});}
+    if(sym==='y=x'){P.fn(x=>x,-m,m,{w:1.8,dash:'7 6',color:'#333'});P.along(x=>x,'y=x',m-0.4,-m,{math:true});}
+    if(sym==='y=-x'){P.fn(x=>-x,-m,m,{w:1.8,dash:'7 6',color:'#333'});P.along(x=>-x,'y=−x',m-0.4,-m,{math:true});}
     P.dot(px,py);P.guide(px,py);if(px)P.xval(px,null,py<0?false:true);if(py)P.yval(py,null,px<0);
-    P.text(px,py,'P',{dx:px>=0?12:-12,dy:-10,anchor:px>=0?'start':'end'});
+    P.name(px,py,'P',px>=0?1:-1,-1);
     return P.svg();
   },
   /* 내분점(수직선) : 좌표 탭과 같은 기출 그림 (P 의 좌표는 숨긴다) */
@@ -272,8 +297,8 @@ var EXAM_FIG={
     const{ax,ay,bx,by}=g;
     const P=exfPlane(exfWin([ax,bx],[ay,by],1),{unit:40});P.grid();P.axes(true);
     P.seg(ax,ay,bx,by,{w:3});P.dot(ax,ay);P.dot(bx,by);
-    P.text(ax,ay,'A',{dx:ax<=bx?-10:12,dy:ay<=by?22:-10,anchor:ax<=bx?'end':'start'});
-    P.text(bx,by,'B',{dx:bx<ax?-10:12,dy:by<ay?22:-10,anchor:bx<ax?'end':'start'});
+    P.name(ax,ay,'A',ax<=bx?-1:1,ay<=by?1:-1);
+    P.name(bx,by,'B',bx<ax?-1:1,by<ay?1:-1);
     return P.svg();
   },
   /* 절댓값 부등식 : 수직선 위 해 (회색 상자), 왼쪽 끝은 a 로 숨긴다 */
@@ -300,7 +325,7 @@ function FSo(P,k){return Math.round(P.FS*k);}
 function exfGridPts(pts){
   const m=Math.max(4,...pts.map(([x,y])=>Math.max(Math.abs(x),Math.abs(y))+1));
   const P=exfPlane({xmin:-m,xmax:m,ymin:-m,ymax:m},{unit:Math.min(36,320/(2*m)),fs:20});P.grid();P.axes(true);
-  pts.forEach(([x,y,n])=>{P.dot(x,y);if(n)P.text(x,y,n,{dx:-6,dy:-9,anchor:'end',sans:true,bold:true,size:19});});
+  pts.forEach(([x,y,n])=>{P.dot(x,y);if(n)P.name(x,y,n,-1,-1,{sans:true,bold:true,size:19});});
   return P.svg();
 }
 

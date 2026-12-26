@@ -21,13 +21,17 @@ function Grid({W,H,SC,cx,cy,skipX=[],skipY=[]}){   // skipX·skipY : 굵은 색 
     </g>);})}
     {cy>=0&&cy<=H&&<polygon points={`${W-2},${cy} ${W-11},${cy-4} ${W-11},${cy+4}`} fill="#0f172a"/>}
     {cx>=0&&cx<=W&&<polygon points={`${cx},2 ${cx-4},11 ${cx+4},11`} fill="#0f172a"/>}
-    <text x={W-4} y={Math.max(14,Math.min(H-4,cy+14))} fontSize={14} fill="#0f172a" fontWeight="bold">x</text>
+    <text x={W-5} y={Math.max(14,Math.min(H-4,cy-9))} textAnchor="end" fontSize={14} fill="#0f172a" fontWeight="bold">x</text>
     <text x={Math.max(14,cx+8)} y={13} fontSize={14} fill="#0f172a" fontWeight="bold">y</text>
   </g>);
 }
 
-function Dot({sx,sy,color='#ef4444',onDown,cx,cy,label}){
+/* 글자 자리 : 축 위의 값 0 은 쓰지 않는다(원점 · 옆 눈금과 겹침). 점이 축의 아래 · 왼쪽이면 값은 반대편(위 · 오른쪽)에 두어 점선 · 눈금을 피한다.
+   W·noText : 그림 너비(오른쪽 끝에서 좌표 글자를 왼쪽으로 돌림) · 점 옆 좌표 글자 생략 */
+function Dot({sx,sy,color='#ef4444',onDown,cx,cy,label,W=2*cx,H=2*cy,noText=false}){
   const showProj = cx!==undefined && cy!==undefined && label!==undefined;
+  /* 점 옆 좌표 글자는 두 축에서 먼 쪽(눈금 숫자를 덮지 않게), 그림 밖으로 나가면 반대쪽 */
+  const tw=showProj?`(${label[0]}, ${label[1]})`.length*12.2:0,flipX=showProj&&(label[0]<0?sx-18-tw>=0:sx+18+tw>W),mid=showProj&&label[0]<0&&!flipX,low=sy<46||(showProj&&label[1]<0&&sy+46<H);
   return(<g style={{cursor:onDown?'grab':'crosshair',userSelect:'none'}} onMouseDown={e=>{if(onDown){e.preventDefault();onDown(e)}}} onTouchStart={e=>{if(onDown){e.preventDefault();onDown(e)}}}>
     {showProj&&<>
       {/* ── 수선 (점 → x축 / 점 → y축) : 굵고 뚜렷하게 ── */}
@@ -41,16 +45,16 @@ function Dot({sx,sy,color='#ef4444',onDown,cx,cy,label}){
       {/* 발 위치 채운 원 */}
       <circle cx={sx} cy={cy} r={6} fill={color} stroke="white" strokeWidth={2}/>
       {/* x 좌표 라벨 */}
-      <text x={sx} y={cy+32} textAnchor="middle" fontSize={28} fill={color} fontWeight="900" stroke="white" strokeWidth="2" paintOrder="stroke">{label[0]}</text>
+      {label[0]!==0&&<text x={label[0]===-1?sx-13:sx} y={sy>cy+1&&sx<W-24?cy-14:cy+(sy>cy-1||label[0]===-1?40:32)} textAnchor="middle" fontSize={28} fill={color} fontWeight="900" stroke="white" strokeWidth="2" paintOrder="stroke">{label[0]}</text>}
       {/* ── y축의 수선의 발 강조 ── */}
       {/* 발 위치 굵은 눈금 */}
       <line x1={cx-10} y1={sy} x2={cx+10} y2={sy} stroke={color} strokeWidth={4.5}/>
       {/* 발 위치 채운 원 */}
       <circle cx={cx} cy={sy} r={6} fill={color} stroke="white" strokeWidth={2}/>
       {/* y 좌표 라벨 */}
-      <text x={cx-20} y={sy+9} textAnchor="end" fontSize={28} fill={color} fontWeight="900" stroke="white" strokeWidth="2" paintOrder="stroke">{label[1]}</text>
+      {label[1]!==0&&<text x={sx<cx-1?cx+16:cx-(sx<cx+1?28:20)} y={sy+9} textAnchor={sx<cx-1?'start':'end'} fontSize={28} fill={color} fontWeight="900" stroke="white" strokeWidth="2" paintOrder="stroke">{label[1]}</text>}
       {/* ── 점 좌표 라벨 ── */}
-      <text x={sx+18} y={sy-18} fontSize={26} fill={color} fontWeight="900" stroke="white" strokeWidth="2.5" paintOrder="stroke">({label[0]}, {label[1]})</text>
+      {!noText&&<text x={mid?Math.max(sx,tw/2+3):flipX?sx-18:sx+18} y={low?sy+(mid?44:40):sy-(mid?22:18)} textAnchor={mid?'middle':flipX?'end':'start'} fontSize={26} fill={color} fontWeight="900" stroke="white" strokeWidth="2.5" paintOrder="stroke">({label[0]}, {label[1]})</text>}
     </>}
     <circle cx={sx} cy={sy} r={26} fill={color} opacity={0.12}/>
     <circle cx={sx} cy={sy} r={14} fill={color} stroke="white" strokeWidth={3.5}/>
