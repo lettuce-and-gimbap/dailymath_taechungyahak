@@ -56,9 +56,17 @@ async function main(){
   const view=fig.match(/viewBox="0 0 (\d+) (\d+)"/);assert(view);assert(13*288/+view[1]>=12,`${n}개 모바일 폭 ${view[1]} : 360px 휴대폰(그림 칸 288px)에서 그림 이름이 12px 보다 작아짐`);assert(+view[2]>=Math.max(...positions.map(p=>p[1]))+78,`${n}개 그림 잘림`);
  }
  console.log('Mobile student grid for 3, 4, 5, 6 items: PASS');
- const boardVariants=new Set();
- for(const scene of ctx.GED_COUNT_SCENES_V5){const figure=ctx.gedCountFigure(scene,4,3,true,'첫째부터 3번째까지 순서를 정하는',true);const variant=figure.match(/data-placement="board" data-variant="(\d+)"/);if(variant)boardVariants.add(variant[1]);}
- assert(boardVariants.size>=3,'순서판 디자인이 다양해야 합니다');
+ /* '나열' 자리 그림 : 62가지 상황 모두 고르는 그림과 같은 연필 세밀화 파일을 쓰고, 색 있는 도형으로 그리지 않는다 */
+ const placeKinds=new Set();
+ ctx.GED_COUNT_SCENES_V5.forEach((scene,i)=>{
+  const action=ctx.GED_COUNT_ORDER_ACTIONS_V5[i](4),figure=ctx.gedCountFigure(scene,4,4,true,action,true);
+  const places=[...figure.matchAll(/data-placement="(\w+)"[^>]*><image href="(assets\/count-illustrations\/place_\w+\.jpg)/g)];
+  assert.equal(places.length,4,`${scene.name}: 자리 그림 4개`);
+  for(const m of places){placeKinds.add(m[1]);assert(fs.existsSync(m[2]),`${scene.name}: 파일 없음 ${m[2]}`);}
+  const slots=figure.slice(figure.indexOf('class="count-placement"'));assert(!/fill="#(?!111|333)[0-9a-f]{3,6}"/.test(slots),`${scene.name}: 자리 그림에 색 도형이 남음`);
+  if(places[0][1]==='person')assert.equal(new Set(places.map(m=>m[2])).size,4,`${scene.name}: 사람 4명은 서로 달라야 한다`);
+ });
+ assert(placeKinds.size>=20,`자리 그림 종류 ${placeKinds.size}`);
  const vertical=ctx.gedCountFigure(ctx.GED_COUNT_SCENES_V5[1],4,3,true,'위에서부터 3개의 칸에 꽂는',true);
  const slotScale=figure=>Number(figure.match(/data-placement="shelf"[^>]*scale\(([\d.]+)\)/)[1]);
  assert(slotScale(vertical)>=1.2*slotScale(ctx.gedCountFigure(ctx.GED_COUNT_SCENES_V5[1],4,3,true,'위에서부터 3개의 칸에 꽂는',false)),'학생 화면의 세로 칸은 학습지보다 커야 한다');
@@ -84,7 +92,7 @@ async function main(){
  console.log('All 61 remaining detailed illustrations and scene mappings: PASS');
  const captionFigure=ctx.gedCountFigure(ctx.GED_COUNT_SCENES_V5[33],4,2,false,null,true);assert(captionFigure.includes('<text x="37" y="73"'),'v5 그림 이름이 그림 아래 표시되어야 합니다');
  const teacher=fs.readFileSync('js/teacher/gedWorksheet.js','utf8');assert(teacher.includes("k==='seed'&&Number(v)>60&&params.v<5"),'이전 학습지에서 새 상황 선택 시 v5로 전환');
- console.log('Varied order boards, larger vertical slots and correct letter/month cards: PASS');
+ console.log('Pencil placement illustrations, larger vertical slots and correct letter/month cards: PASS');
  assert.deepEqual(problems,[],`상황/그림 문제:\n${problems.join('\n')}`);console.log('Unique illustrations and all referenced files: PASS');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
