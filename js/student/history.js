@@ -59,10 +59,10 @@ function HistoryTab({userData, feedbacks}){
       </div>
       {isOpen&&log.questions&&log.questions.length>0&&(<div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
         {log.questions.map((q,j)=><div key={j} className={`rounded-xl p-3 text-sm ${q.isOk?'bg-green-50':'bg-red-50'}`}>
-          <div className="flex gap-2"><span className="font-bold text-gray-500">Q{j+1}.</span><span className="font-bold text-gray-800 flex-1">{q.qTxt}</span><span className={`font-black ${q.isOk?'text-green-600':'text-red-500'}`}>{q.isOk?'O':'X'}</span></div>
+          <div className="flex gap-2"><span className="font-bold text-gray-500">Q{j+1}.</span><span className="font-bold text-gray-800 flex-1 min-w-0" dangerouslySetInnerHTML={{__html:plainMathHtml(q.qFull||q.qTxt)}}/><span className={`font-black ${q.isOk?'text-green-600':'text-red-500'}`}>{q.isOk?'O':'X'}</span></div>
           {q.examSource&&<div className="mt-1 pl-6 text-xs text-blue-500 font-bold">📌 {q.examSource}</div>}
-          {!q.isOk&&<div className="mt-1 pl-6 text-xs text-gray-500">내 답: <span dangerouslySetInnerHTML={{__html:autoMathHtml(String(q.uAns??''))}}/> → 정답: <span className="text-indigo-600 font-bold" dangerouslySetInnerHTML={{__html:autoMathHtml(String(q.cAns??''))}}/></div>}
-          {q.explanation&&<div className="mt-2 pl-6 text-xs text-amber-800 leading-relaxed">💡 <span dangerouslySetInnerHTML={{__html:autoMathHtml(q.explanation)}}/></div>}
+          {!q.isOk&&<div className="mt-1 pl-6 text-xs text-gray-500">내 답: <span dangerouslySetInnerHTML={{__html:plainMathHtml(q.uAns)}}/> → 정답: <span className="text-indigo-600 font-bold" dangerouslySetInnerHTML={{__html:plainMathHtml(q.cAns)}}/></div>}
+          {q.explanation&&<div className="mt-2 pl-6 text-xs text-amber-800 leading-relaxed">💡 <span dangerouslySetInnerHTML={{__html:plainMathHtml(q.explanation)}}/></div>}
           {q.timeSec!==undefined&&<div className="mt-0.5 pl-6 text-xs text-indigo-400 font-bold">⏱️ {q.timeSec}초</div>}
         </div>)}
       </div>)}

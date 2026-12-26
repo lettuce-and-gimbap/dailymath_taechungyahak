@@ -18,6 +18,9 @@
 function GraphPreview({q}){
   if(!q?.graph) return null;
   const g=q.graph;
+  /* 기출 모양 그림(ui/examFig.js)이 있는 종류는 그것을 쓴다 — 아래 예전 그림은 이름표가 잘리거나 겹치던 것이라 나머지 종류에만 남긴다 */
+  const fig=g.type!=='system_eq'&&typeof examFigSVG==='function'?examFigSVG({...q,q:q.q||q.qFull||q.qTxt}):null;
+  if(fig)return <div className="w-full flex justify-center" style={{maxWidth:340}} dangerouslySetInnerHTML={{__html:fig}}/>;
 
   // ── 0. 연립방정식/연립부등식 — 세로 나열 + 왼쪽 중괄호 ──
   if(g.type==='system_eq'){

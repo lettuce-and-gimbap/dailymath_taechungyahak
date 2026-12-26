@@ -12,12 +12,12 @@ function ExplanationBox({q,className=''}) {
       <ol className="space-y-1">
         {q.sol.map((s,i)=>(<li key={i} className="flex gap-1.5">
           <span className="shrink-0 font-black text-amber-600">{i+1===q.sol.length?'➡':`${i+1}.`}</span>
-          <span dangerouslySetInnerHTML={{__html:autoMathHtml(s)}}/>
+          <span className="min-w-0" dangerouslySetInnerHTML={{__html:plainMathHtml(s)}}/>
         </li>))}
       </ol>
     </div>;
   }
   return <div className={`mt-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-900 font-semibold leading-relaxed ${className}`}>
-    <span className="font-black text-amber-700">쉬운 해설 · </span>{easyExplanation(q)}
+    <span className="font-black text-amber-700">쉬운 해설 · </span><span dangerouslySetInnerHTML={{__html:plainMathHtml(easyExplanation(q))}}/>
   </div>;
 }

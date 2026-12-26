@@ -55,7 +55,7 @@ function RadicalModule({sz}){
       <Grid W={W} H={H} SC={SC} cx={cx} cy={cy} skipX={[p]} skipY={[q]}/>
       {refPts.length>1&&<polyline points={refPts.join(' ')} fill="none" stroke="#94a3b8" strokeWidth={2} strokeDasharray="6,5" opacity={0.65}/>}
       {pts.length>1&&<polyline points={pts.join(' ')} fill="none" stroke="#3b82f6" strokeWidth={3} strokeLinecap="round"/>}
-      <Dot sx={cx+p*SC} sy={cy-q*SC} color="#3b82f6" onDown={pointMode==='drag'?dn:undefined} cx={cx} cy={cy} label={[p,q]}/>
+      <Dot sx={cx+p*SC} sy={cy-q*SC} color="#3b82f6" onDown={pointMode==='drag'?dn:undefined} cx={cx} cy={cy} W={W} H={H} label={[p,q]}/>
     </svg>
   </div>);
 }
@@ -99,7 +99,7 @@ function RationalModule({sz}){
       <path d={branch(true,false)} fill="none" stroke="#94a3b8" strokeWidth={2} strokeDasharray="6,5" opacity={0.65}/><path d={branch(false,false)} fill="none" stroke="#94a3b8" strokeWidth={2} strokeDasharray="6,5" opacity={0.65}/>
       <path d={branch(true)} fill="none" stroke="#9333ea" strokeWidth={3} strokeLinecap="round"/>
       <path d={branch(false)} fill="none" stroke="#9333ea" strokeWidth={3} strokeLinecap="round"/>
-      <Dot sx={cx+p*SC} sy={cy-q*SC} color="#9333ea" onDown={pointMode==='drag'?dn:undefined} cx={cx} cy={cy} label={[p,q]}/>
+      <Dot sx={cx+p*SC} sy={cy-q*SC} color="#9333ea" onDown={pointMode==='drag'?dn:undefined} cx={cx} cy={cy} W={W} H={H} label={[p,q]}/>
     </svg>
   </div>);
 }
@@ -169,11 +169,11 @@ function QuadraticModule({sz}){
       <line x1={cx+ds*SC} y1={0} x2={cx+ds*SC} y2={H} stroke="#fbbf24" strokeWidth={1.5} strokeDasharray="4,4"/>
       <line x1={cx+de*SC} y1={0} x2={cx+de*SC} y2={H} stroke="#fbbf24" strokeWidth={1.5} strokeDasharray="4,4"/>
       {dom.length>1&&<path d={`M ${dom.join(' L ')}`} fill="none" stroke="#16a34a" strokeWidth={3} strokeLinecap="round"/>}
-      <Dot sx={cx+p*SC} sy={cy-q*SC} color="#16a34a" onDown={pointMode==='drag'?dn:undefined} cx={cx} cy={cy} label={[p,q]}/>
-      {(()=>{const esx=cx+extremeXg*SC,esy=cy-extreme*SC,col='#dc2626';return <g pointerEvents="none">
+      <Dot sx={cx+p*SC} sy={cy-q*SC} color="#16a34a" onDown={pointMode==='drag'?dn:undefined} cx={cx} cy={cy} W={W} H={H} noText={extremeXg===p} label={[p,q]}/>
+      {(()=>{const esx=cx+extremeXg*SC,esy=cy-extreme*SC,col='#dc2626',left=esx+24+(6+`${extremeXg}${Math.round(extreme)}`.length)*10>W;return <g pointerEvents="none">
         <line x1={esx} y1={esy} x2={esx} y2={cy} stroke={col} strokeWidth={2.2} strokeDasharray="6,4" opacity={0.85}/><line x1={esx} y1={esy} x2={cx} y2={esy} stroke={col} strokeWidth={2.2} strokeDasharray="6,4" opacity={0.85}/>
         <circle cx={esx} cy={esy} r={9} fill="white" stroke={col} strokeWidth={3}/><circle cx={esx} cy={esy} r={3.5} fill={col}/>
-        <text x={esx+(extremeXg>=0?10:-10)} y={esy-11} textAnchor={extremeXg>=0?'start':'end'} fontSize={16} fill={col} fontWeight="900" stroke="white" strokeWidth={3} paintOrder="stroke">{a>0?'최솟값':'최댓값'} ({extremeXg}, {Math.round(extreme)})</text>
+        <text x={esx+(left?-16:16)} y={esy<34?esy+30:esy-16} textAnchor={left?'end':'start'} fontSize={16} fill={col} fontWeight="900" stroke="white" strokeWidth={3} paintOrder="stroke">{a>0?'최솟값':'최댓값'} ({extremeXg}, {Math.round(extreme)})</text>
       </g>})()}
     </svg>
   </div>);
@@ -245,7 +245,7 @@ function DistanceModule({sz}){
       {le.length>=2&&<line x1={le[0][0]} y1={le[0][1]} x2={le[1][0]} y2={le[1][1]} stroke="#ea580c" strokeWidth={2.5}/>}
       <line x1={cx+ptX*SC} y1={cy-ptY*SC} x2={cx+fX*SC} y2={cy-fY*SC} stroke="#fb923c" strokeWidth={1.8} strokeDasharray="4,3"/>
       <circle cx={cx+fX*SC} cy={cy-fY*SC} r={6} fill="#fb923c" stroke="white" strokeWidth={2}/>
-      <Dot sx={cx+ptX*SC} sy={cy-ptY*SC} color="#dc2626" onDown={pointMode==='drag'?dn:undefined} cx={cx} cy={cy} label={[ptX,ptY]}/>
+      <Dot sx={cx+ptX*SC} sy={cy-ptY*SC} color="#dc2626" onDown={pointMode==='drag'?dn:undefined} cx={cx} cy={cy} W={W} H={H} label={[ptX,ptY]}/>
       <text x={8} y={H-8} fontSize={11} fill="#64748b">거리 = {distStr}</text>
     </svg>
   </div>);
@@ -353,9 +353,9 @@ function CircleModule({sz}){
         </g>
       </>:<>
         <circle cx={cx+h*SC} cy={cy-k*SC} r={r*SC} fill="rgba(20,184,166,0.1)" stroke="#0d9488" strokeWidth={2.5}/>
-        <line x1={cx+h*SC} y1={cy-k*SC} x2={cx+(h+r)*SC} y2={cy-k*SC} stroke="#0d9488" strokeWidth={1.5} strokeDasharray="5,3"/>
-        <text x={(cx+h*SC+cx+(h+r)*SC)/2} y={cy-k*SC-7} textAnchor="middle" fontSize={11} fill="#0d9488" fontWeight="bold">r={r}</text>
-        <Dot sx={cx+h*SC} sy={cy-k*SC} color="#0d9488" onDown={pointMode==='drag'?dn:undefined} cx={cx} cy={cy} label={[h,k]}/>
+        <line x1={cx+h*SC} y1={cy-k*SC} x2={cx+(h+r*.707)*SC} y2={cy-(k-r*.707)*SC} stroke="#0d9488" strokeWidth={1.5} strokeDasharray="5,3"/>
+        <text x={cx+(h+r*.45)*SC+7} y={cy-(k-r*.45)*SC+2} fontSize={15} fill="#0d9488" fontWeight="bold" stroke="white" strokeWidth={3} paintOrder="stroke">r={r}</text>
+        <Dot sx={cx+h*SC} sy={cy-k*SC} color="#0d9488" onDown={pointMode==='drag'?dn:undefined} cx={cx} cy={cy} W={W} H={H} label={[h,k]}/>
       </>}
     </svg>
   </div>);
@@ -416,13 +416,13 @@ function SymmetryModule({sz}){
           <line x1={cx+px*SC} y1={cy-py*SC} x2={cx+sx*SC} y2={cy-sy*SC} stroke="#94a3b8" strokeWidth={3} strokeDasharray="6,4"/>
           
           <circle cx={cx+sx*SC} cy={cy-sy*SC} r={10} fill="#2563eb" stroke="white" strokeWidth={2.5}/>
-          <text x={cx+sx*SC+14} y={cy-sy*SC+4} fontSize={16} fill="#2563eb" fontWeight="900" stroke="white" strokeWidth="3" paintOrder="stroke">({sx},{sy})</text>
+          <text x={cx+sx*SC+(cx+sx*SC+80>W?-14:14)} y={cy-sy*SC+(cy-sy*SC<18?16:4)} textAnchor={cx+sx*SC+80>W?'end':'start'} fontSize={16} fill="#2563eb" fontWeight="900" stroke="white" strokeWidth="3" paintOrder="stroke">({sx},{sy})</text>
           {type==='원점'&&<g pointerEvents="none"><circle cx={cx} cy={cy} r={12} fill="white" fillOpacity={0.9} stroke="#f59e0b" strokeWidth={2.5}/><line x1={cx-7} y1={cy} x2={cx+7} y2={cy} stroke="#f59e0b" strokeWidth={2}/><line x1={cx} y1={cy-7} x2={cx} y2={cy+7} stroke="#f59e0b" strokeWidth={2}/><text x={cx+14} y={cy-9} fontSize={12} fill="#b45309" fontWeight="900" stroke="white" strokeWidth="3" paintOrder="stroke">중심 O</text></g>}
         </>
       )}
       
       {/* 이동 전 원본 점 (항상 표시) */}
-      <Dot sx={cx+px*SC} sy={cy-py*SC} color="#dc2626" onDown={pointMode==='drag'?dn:undefined} cx={cx} cy={cy} label={[px,py]}/>
+      <Dot sx={cx+px*SC} sy={cy-py*SC} color="#dc2626" onDown={pointMode==='drag'?dn:undefined} cx={cx} cy={cy} W={W} H={H} label={[px,py]}/>
     </svg>
   </div>);
 }
