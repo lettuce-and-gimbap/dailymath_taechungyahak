@@ -146,7 +146,7 @@ function FocusedSetPractice({topic,userData,onUpdate,onBack}){
     if(!revealed)return;
     const finalRecords=[...records,{qTxt:q.q,qFull:q.q,topic:q.topic,choices:q.choices,answerIdx:answer,
       uAns:q.choices[selected],cAns:q.choices[answer],isOk:selected===answer,
-      timeSec:Math.round((Date.now()-qStartAt)/1000),explanation:Array.isArray(q.sol)?q.sol.join('\n'):easyExplanation(q),meta:q.meta}];
+      timeSec:Math.round((Date.now()-qStartAt)/1000),explanation:Array.isArray(q.sol)?q.sol.join('\n'):easyExplanation(q),meta:q.meta,...(q.practiceMarkup?{ged:q.raw?2:1,fig:q.figure||null}:{})}];   // ged·fig : 선생님 화면(LogQView)이 수식과 <보기> 상자를 그대로 다시 그린다
     if(index+1>=TOTAL){setRecords(finalRecords);setPhase('saving');finish(finalRecords);return;}
     setRecords(finalRecords);setQ(makeQuestion());setIndex(index+1);setSelected(null);setRevealed(false);setQStartAt(Date.now());
   };
@@ -161,7 +161,7 @@ function FocusedSetPractice({topic,userData,onUpdate,onBack}){
       {q.practiceMarkup?<GEDPracticeMarkup className="focused-ged-question text-lg font-bold text-gray-900 leading-loose mb-4" html={q.q}/>:<div className="text-lg font-bold text-gray-900 leading-loose mb-4" dangerouslySetInnerHTML={{__html:examQHtml(q)}}/>}
       {q.figure&&<GEDPracticeMarkup className="focused-ged-figure mb-4" html={q.figure}/>}
       <div className="grid gap-2">
-        {q.choices.map((choice,i)=>{const correctChoice=i===answer,isSelected=selected===i;let style='bg-white border-slate-200 text-gray-800';if(revealed&&correctChoice)style='bg-green-50 border-green-500 text-green-800';else if(revealed&&isSelected)style='bg-red-50 border-red-400 text-red-700';else if(isSelected)style='bg-indigo-50 border-indigo-400 text-indigo-800';return <button key={i} disabled={revealed} onClick={()=>setSelected(i)} className={`focused-ged-choice w-full text-left text-base font-bold px-4 py-3 rounded-2xl border-2 transition-all ${style}`}><span className="mr-2">{ORD[i]}</span>{q.practiceMarkup?<GEDPracticeMarkup className="focused-ged-choice-content" html={choice}/>:<span dangerouslySetInnerHTML={{__html:examChoiceHtml(choice)}}/>}{revealed&&correctChoice&&<span className="float-right">✅</span>}</button>;})}
+        {q.choices.map((choice,i)=>{const correctChoice=i===answer,isSelected=selected===i;let style='bg-white border-slate-200 text-gray-800';if(revealed&&correctChoice)style='bg-green-50 border-green-500 text-green-800';else if(revealed&&isSelected)style='bg-red-50 border-red-400 text-red-700';else if(isSelected)style='bg-indigo-50 border-indigo-400 text-indigo-800';return <button key={i} disabled={revealed} onClick={()=>setSelected(i)} className={`focused-ged-choice w-full text-left text-base font-bold px-4 py-3 rounded-2xl border-2 transition-all ${style}`}><span className="mr-2">{ORD[i]}</span>{q.practiceMarkup?<GEDPracticeMarkup className="focused-ged-choice-content" html={gedChoiceHtml(choice,q.raw)}/>:<span dangerouslySetInnerHTML={{__html:examChoiceHtml(choice)}}/>}{revealed&&correctChoice&&<span className="float-right">✅</span>}</button>;})}
       </div>
       {revealed&&(q.practiceMarkup?<GEDPracticeSolutions solutions={q.sol}/>:<ExplanationBox q={q}/>)}
       {revealed&&<QuestionDifficultyBookmark userData={userData} source={`${topic} · ${q.topic}`} question={{qFull:q.q,choices:q.choices,answerIdx:answer,explanation:Array.isArray(q.sol)?q.sol.join('\n'):'',meta:{type:q.topic}}}/>}
@@ -170,10 +170,14 @@ function FocusedSetPractice({topic,userData,onUpdate,onBack}){
   </div>;
 }
 
+/* 보기 한 칸 : raw 가 아니면 보기 글이 TeX('\\{1,\\ 2\\}')이므로 수식으로 감싼다 (안 그러면 역슬래시가 그대로 보인다) */
+function gedChoiceHtml(c,raw){return raw?String(c):`<span class="tx" data-tex="${GS.esc(String(c))}"></span>`;}
 /* 기출 학습지의 data-tex 문법을 학생 풀이 화면에서도 KaTeX로 렌더링한다. */
 function GEDPracticeMarkup({html,className=''}){
   const ref=React.useRef(null);
   useEffect(()=>{const root=ref.current;if(!root)return;root.querySelectorAll('.tx[data-tex]').forEach(el=>{const tex=el.getAttribute('data-tex');el.style.whiteSpace='nowrap';el.style.display='inline-block';el.style.maxWidth='100%';el.style.overflowX='auto';el.style.verticalAlign='middle';try{if(window.katex)window.katex.render(tex,el,{throwOnError:false,strict:false});else el.textContent=tex;}catch(_){el.textContent=tex;}});},[html]);
+  /* <보기>·조건 상자(.boxk)의 테두리는 학습지 CSS(.gsheet)에만 있으므로 학생 화면에서는 여기서 그린다 */
+  useEffect(()=>{if(ref.current)ref.current.querySelectorAll('.boxk').forEach(el=>{el.style.cssText+=';border:2px solid #475569;border-radius:10px;padding:10px 14px;font-size:1.25rem;line-height:1.9;font-weight:600;color:#1f2937;word-break:keep-all';});},[html]);
   return <div ref={ref} className={className} style={{minWidth:0,maxWidth:'100%',overflowWrap:'anywhere',wordBreak:'normal'}} dangerouslySetInnerHTML={{__html:String(html||'')}}/>;
 }
 function GEDPracticeSolutions({solutions=[]}){
