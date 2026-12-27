@@ -21,11 +21,11 @@ function gen_set_elements(){
   else if(op==='A−B'){result=A.filter(x=>!B.includes(x));qText='A−B';}
   else{result=B.filter(x=>!A.includes(x));qText='B−A';}
   if(result.length===0)return gen_set_elements();
-  const correct=`{${result.join(', ')}}`;
-  const w1=`{${result.map(x=>x+1).join(', ')}}`;
-  const w2=`{${A.filter(x=>!result.includes(x)).concat(result).sort((a,b)=>a-b).slice(0,result.length).join(', ')}}`;
-  const w3=`{${B.filter(x=>!A.includes(x)).sort((a,b)=>a-b).concat(result).slice(0,result.length).join(', ')}}`;
-  const wrongs=[w1,w2,w3].filter(w=>w!==correct&&!w.includes('undefined')&&w!=='{}');
+  const fmt=l=>`{${l.join(', ')}}`,correct=fmt(result);
+  /* 오답 : 다른 연산의 결과 · 두 집합 · 원소를 하나 빠뜨린 것 (모두 작은 수부터, 같은 원소는 한 번만) */
+  const uni=[...new Set([...A,...B])].sort((a,b)=>a-b),inter=A.filter(x=>B.includes(x)),dA=A.filter(x=>!B.includes(x)),dB=B.filter(x=>!A.includes(x));
+  const wrongs=[...new Set([...shuffle([uni,inter,dA,dB]),...shuffle([A,B,result.slice(1),result.slice(0,-1)])].filter(l=>l.length).map(fmt))].filter(w=>w!==correct);
+  const left=n=>inter.length?`${n}에서 겹치는 원소 ${inter.join(', ')} 빼기 → ${correct}`:`겹치는 원소가 없으므로 ${n}의 원소가 모두 남음 → ${correct}`;
   const{choices,answer}=makeChoices(correct,wrongs.slice(0,3));
   const opDesc={'∪':'합집합(∪): A 또는 B에 속하는 원소 모두 모읍니다.','∩':'교집합(∩): A와 B 모두에 속하는 원소만 남깁니다.','A−B':'차집합(A−B): A에 있고 B에 없는 원소만 남깁니다.','B−A':'차집합(B−A): B에 있고 A에 없는 원소만 남깁니다.'};
   return{topic:'집합 원소연산',q:`두 집합 A={${A.join(', ')}}, B={${B.join(', ')}}에 대하여 ${qText}는?`,choices,answer,meta:{category:'set',type:'집합과 함수',diff:'기초'},
@@ -34,17 +34,17 @@ function gen_set_elements(){
       `A={${A.join(', ')}}, B={${B.join(', ')}}`,
       op==='∪'?`A∪B = A와 B의 원소를 합치고 중복 제거: ${correct}`
       :op==='∩'?`A∩B = 둘 다 있는 원소: ${A.filter(x=>B.includes(x)).join(', ')||'없음'} → ${correct}`
-      :op==='A−B'?`A−B = A에서 B와 겹치는 ${A.filter(x=>B.includes(x)).join(', ')}를 뺀 나머지: ${correct}`
-      :`B−A = B에서 A와 겹치는 ${B.filter(x=>A.includes(x)).join(', ')}를 뺀 나머지: ${correct}`,
+      :left(op==='A−B'?'A':'B'),
       `따라서 ${qText} = ${correct}입니다.`
     ]};
 }
 
 // 4-2. 집합 개수 n(A op B)  (기출 Q15 패턴B)
 function gen_set_count(){
-  const base=[1,2,3,4,5,6,7,8,9,10];
-  const A=shuffle([...base]).slice(0,randInt(3,5)).sort((a,b)=>a-b);
-  const B=shuffle([...base]).slice(0,randInt(3,5)).sort((a,b)=>a-b);
+  /* 원소는 수(대부분) 또는 글자 a~g (2026-2회 {a, b}, {b, c, d}) */
+  const base=Math.random()<0.3?['a','b','c','d','e','f','g']:[1,2,3,4,5,6,7,8,9,10],by=(x,y)=>base.indexOf(x)-base.indexOf(y);
+  const A=shuffle([...base]).slice(0,randInt(2,5)).sort(by);
+  const B=shuffle([...base]).slice(0,randInt(3,5)).sort(by);
   const unionN=[...new Set([...A,...B])].length;
   const interN=A.filter(x=>B.includes(x)).length;
   const diffABN=A.filter(x=>!B.includes(x)).length;
@@ -57,7 +57,7 @@ function gen_set_count(){
   return{topic:'집합 개수',q:`두 집합 A={${A.join(', ')}}, B={${B.join(', ')}}에 대하여 ${qText}의 값은?`,choices,answer,meta:{category:'set',type:'집합과 함수',diff:'기초'},
     sol:op==='∪'?[
       `n(A∪B) = A 또는 B에 속하는 원소의 개수입니다.`,
-      `A∪B = {${[...new Set([...A,...B])].sort((a,b)=>a-b).join(', ')}}`,
+      `A∪B = {${[...new Set([...A,...B])].sort(by).join(', ')}}`,
       `원소의 개수 = ${ans}입니다.`
     ]:op==='∩'?[
       `n(A∩B) = A와 B 모두에 속하는 원소의 개수입니다.`,
@@ -90,121 +90,63 @@ function gen_set_union_inter_sum(){
     ]};
 }
 
-// 4-4. 집합 A=B 조건 → 상수 a  (기출 Q15: 2023-1 · 2023-2 · 2025-2)
-// B 는 1~9 에서 뽑은 세 수, A 는 그 중 한 자리를 'a±d' 로 바꾼 꼴 — 위치·식·수를 매번 바꿔 수천 가지가 나온다.
+// 4-4. 집합 A=B 조건 → 상수 a  (기출 Q15: 2023-1 한 곳 · 2025-2 두 곳)
 function gen_set_equal_const(){
-  const v=shuffle([1,2,3,4,5,6,7,8,9]).slice(0,3).sort((x,y)=>x-y),idx=randInt(0,2),d=randInt(1,3);
-  let plus=Math.random()<0.5;if(plus&&v[idx]-d<1)plus=false;
-  const a=plus?v[idx]-d:v[idx]+d,expr=plus?`a+${d}`:`a−${d}`;
-  const Aarr=v.map((x,i)=>i===idx?expr:String(x));
-  const wr=[a+1,a-1,a+2,v[idx],a+3,Math.abs(a-2)].filter((w,i,ar)=>w!==a&&w>0&&ar.indexOf(w)===i).slice(0,3);
+  const e=gedPickEqualSet(Math.random),a=e.a,mn=s=>String(s).replace('-','−'),st=l=>`{${l.map(mn).join(', ')}}`;
+  const wr=[...new Set([a+1,a-1,a+2,e.two?e.y:e.t,a+3,a+4])].filter(w=>w!==a&&w>0).slice(0,3);
   const{choices,answer}=makeChoices(String(a),wr.map(String));
-  return{topic:'집합 상수 구하기',q:`두 집합 A={${Aarr.join(', ')}}, B={${v.join(', ')}}에 대하여 A=B일 때, 상수 a의 값은?`,choices,answer,meta:{category:'set',type:'집합과 함수',diff:'기초'},
-    sol:[`A=B이면 두 집합의 원소가 완전히 같아야 합니다.`,`A에서 이미 정해진 원소를 B와 맞추면, ${expr}는 B의 남은 원소 ${v[idx]}가 되어야 합니다.`,`${expr}=${v[idx]}이므로 a=${a}`,`따라서 a=${a}입니다.`]};
+  return{topic:'집합 상수 구하기',q:`두 집합 A=${st(e.A)}, B=${st(e.B)}에 대하여 A=B일 때, 상수 a의 값은?`,choices,answer,meta:{category:'set',type:'집합과 함수',diff:'기초'},
+    sol:[`A=B이면 두 집합의 원소가 똑같아야 합니다.`,
+      ...(e.two?[`두 집합에 모두 있는 ${e.c} 말고 나머지 원소끼리 맞추면 a−${e.e}=${e.x} 이므로 a=${a}`,`확인 : a+${e.d}=${a}+${e.d}=${e.y} 도 맞습니다.`]
+        :[`두 집합에 모두 있는 수를 지우면 A에는 ${mn(e.expr)}, B에는 ${e.t}만 남습니다. → ${mn(e.expr)}=${e.t}`]),
+      `따라서 a=${a}입니다.`]};
 }
 
-// 4-5. 진리집합  (기출 Q16: 2023-2 짝수 · 2024-1 n의 배수)
+// 4-5. 진리집합  (기출 Q16: 2023-2 "전체집합이 …일 때, 다음 조건의 진리집합은?")
 function gen_truth_set(){
-  const n=pick([8,9,10,12,15]),U=Array.from({length:n},(_,i)=>i+1),odd=Math.random()<0.2,D=pick([2,3,4,5]);
-  const keep=odd?(x=>x%2===1):(x=>x%D===0),word=odd?'홀수':(D===2?'짝수':`${D}의 배수`);
-  const T=U.filter(keep),fmt=arr=>`{${arr.join(', ')}}`;
-  if(T.length<2)return gen_truth_set();
-  const cand=[T.slice(0,-1),U.filter(x=>!keep(x)),T.map(x=>x+1<=n?x+1:x-1).sort((x,y)=>x-y),T.slice(1),[...T,U.filter(x=>!keep(x))[0]].sort((x,y)=>x-y)]
-    .map(fmt).filter((v,i,ar)=>v!==fmt(T)&&ar.indexOf(v)===i);
-  const{choices,answer}=makeChoices(fmt(T),shuffle(cand).slice(0,3));
-  const uText=Math.random()<0.5?`U={x|x는 ${n} 이하의 자연수}`:`U={${U.join(', ')}}`;
-  return{topic:'진리집합',q:`전체집합 ${uText}일 때, 조건 "x는 ${word}이다."의 진리집합은?`,choices,answer,meta:{category:'set',type:'집합과 함수',diff:'기초'},
-    sol:[`진리집합: 조건을 참으로 만드는 원소만 모은 집합입니다.`,`1부터 ${n}까지 중 ${word}는 ${T.join(', ')}입니다.`,`따라서 진리집합은 ${fmt(T)}입니다.`]};
+  const g=gedPickTruth(Math.random),fmt=arr=>`{${arr.join(', ')}}`;
+  const{choices,answer}=makeChoices(fmt(g.T),g.wrong.map(fmt));
+  const uText=g.n<=10&&Math.random()<0.6?`{${Array.from({length:g.n},(_,i)=>i+1).join(', ')}}`:`{x|x는 ${g.n} 이하의 자연수}`;
+  return{topic:'진리집합',q:`전체집합 U가 ${uText}일 때, 조건 'x는 ${g.word}이다.'의 진리집합은?`,choices,answer,meta:{category:'set',type:'집합과 함수',diff:'기초'},
+    sol:[`진리집합은 전체집합의 원소 중에서 조건을 참으로 만드는 것만 모은 집합입니다.`,`1부터 ${g.n}까지의 자연수 중 ${g.word}는 ${g.T.join(', ')}입니다.`,`따라서 진리집합은 ${fmt(g.T)}입니다.`]};
 }
 
-// 4-6. 명제의 역/대우  (기출 Q16 패턴)
-// ※ 고졸 검정고시에서 '역'과 '대우'만 출제됨 ('이'는 미출제)
+// 4-6. 명제의 역/대우  (기출 Q16) — 문장 짝은 logicPool.js 의 GED_IMPLY_V3
+// 보기는 기출(2022-1 · 2023-1)처럼 역 · 대우 · '앞이 아니면 뒤가 아니다' · '앞이면 뒤가 아니다'. 원래 명제를 보기로 다시 내지 않는다.
 function gen_proposition(){
-  const propType=pick(['num','shape','multiple','ineq']);
-  let orig,rev,contra,inv;
-  if(propType==='num'){
-    const n=pick([2,3,4,5,6,7]),k=pick([2,3]);
-    const nk=n**k,kStr=k===2?'²':'³';
-    orig=`x=${n}이면 x${kStr}=${nk}이다.`;
-    rev=`x${kStr}=${nk}이면 x=${n}이다.`;
-    contra=`x${kStr}≠${nk}이면 x≠${n}이다.`;
-    inv=`x≠${n}이면 x${kStr}≠${nk}이다.`;
-  }else if(propType==='multiple'){
-    const [a,b]=pick([[4,2],[6,2],[6,3],[8,4],[9,3],[10,5],[12,6],[10,2],[12,3]]);
-    orig=`자연수 n이 ${a}의 배수이면 n은 ${b}의 배수이다.`;
-    rev=`자연수 n이 ${b}의 배수이면 n은 ${a}의 배수이다.`;
-    contra=`자연수 n이 ${b}의 배수가 아니면 n은 ${a}의 배수가 아니다.`;
-    inv=`자연수 n이 ${a}의 배수가 아니면 n은 ${b}의 배수가 아니다.`;
-  }else if(propType==='ineq'){
-    const [m,m2]=pick([[3,1],[5,2],[4,0],[6,3],[7,2],[5,1],[8,4]]);
-    orig=`x>${m}이면 x>${m2}이다.`;
-    rev=`x>${m2}이면 x>${m}이다.`;
-    contra=`x≤${m2}이면 x≤${m}이다.`;
-    inv=`x≤${m}이면 x≤${m2}이다.`;
-  }else{
-    const sp=pick([{A:'정삼각형',B:'이등변삼각형'},{A:'정사각형',B:'직사각형'},{A:'직사각형',B:'평행사변형'},{A:'평행사변형',B:'사다리꼴'},{A:'마름모',B:'평행사변형'},{A:'정사각형',B:'마름모'},{A:'정사각형',B:'사다리꼴'}]);
-    const jo=w=>{const c=w.charCodeAt(w.length-1);return((c-0xAC00)%28)===0?'가':'이';};
-    orig=`${sp.A}이면 ${sp.B}이다.`;
-    rev=`${sp.B}이면 ${sp.A}이다.`;
-    contra=`${sp.B}${jo(sp.B)} 아니면 ${sp.A}${jo(sp.A)} 아니다.`;
-    inv=`${sp.A}${jo(sp.A)} 아니면 ${sp.B}${jo(sp.B)} 아니다.`;
-  }
-  // '이'는 출제되지 않음 — '역'·'대우'만 출제
-  const askType=pick(['역','대우']);
+  const{p,q}=gedPickImply(Math.random),askType=pick(['역','대우']);
+  const orig=`${p.c} ${q.e}.`,rev=`${q.c} ${p.e}.`,contra=`${q.nc} ${p.ne}.`,inv=`${p.nc} ${q.ne}.`,neg=`${p.c} ${q.ne}.`;
   const correct=askType==='역'?rev:contra;
-  // inv를 오답 보기로 포함해 변별력 유지
-  const{choices,answer}=makeChoices(correct,[orig,rev,contra,inv].filter(w=>w!==correct).slice(0,3));
-  return{topic:`명제의 ${askType}`,q:`명제 '${orig}'의 ${askType}는?`,choices,answer,meta:{category:'set',type:'집합과 함수',diff:'기초'},
-    sol:[
-      `명제를 'p이면 q이다' 꼴로 분석합니다.`,
-      `원래 명제: p이면 q이다 → '${orig}'`,
-      askType==='역'
-        ? `역(逆): q이면 p이다 → p와 q의 위치를 바꿉니다. → '${rev}'`
-        : `대우(對偶): q가 아니면 p가 아니다 → p, q 모두 부정하고 위치도 바꿉니다. → '${contra}'`,
-      `(참고: 대우는 원래 명제와 참/거짓이 항상 일치합니다. 역은 일치하지 않을 수 있습니다.)`,
-      `따라서 정답은 '${correct}'입니다.`
+  const{choices,answer}=makeChoices(correct,[rev,contra,inv,neg].filter(w=>w!==correct));
+  return{topic:`명제의 ${askType}`,q:`명제 '${orig}'의 ${askType==='역'?'역은':'대우는'}?`,choices,answer,meta:{category:'set',type:'집합과 함수',diff:'기초'},
+    sol:askType==='역'?[
+      `역은 앞과 뒤의 자리만 바꾼 명제입니다. '아니다'로 바꾸지 않습니다.`,
+      `앞 '${p.e}'와 뒤 '${q.e}'의 자리를 바꿉니다.`,
+      `따라서 역은 '${rev}'입니다.`
+    ]:[
+      `대우는 앞과 뒤의 자리를 바꾸고, 둘 다 부정한 명제입니다.`,
+      `뒤 '${q.e}'를 부정해 앞에 쓰고, 앞 '${p.e}'를 부정해 뒤에 씁니다.`,
+      `따라서 대우는 '${contra}'입니다.`
     ]};
 }
 
-// 4-7. 필요조건/충분조건/필요충분조건  (기출 Q15·16: 2024-2 · 2025-1·2 · 2026-1)
-// 실제 기출은 모두 '일차 조건 p 와 이차 조건 q 의 상수 a' 한 단계짜리다 :
-//   충분  p: x−2=0, q: x²−a=0 (2024-2)       → a=c²
-//   필요  p: x−3=0, q: x²−ax−3=0 (2025-1)    → a=c−1
-//   충분조건·필요충분  p: x=7, q: (x−a)²=0 (2026-1) → a=c
-// (예전의 '두 근 중 양수 a' · 'a 의 최솟값' 꼴은 기출보다 어려워 뺐다)
+// 4-7. 필요조건/충분조건/필요충분조건  (기출 : 2025-1회 15번 · 2026-1회 16번)
+// 실제 기출은 모두 '일차 조건 p 와 이차 조건 q 의 상수 a' 한 단계짜리다 — 세 꼴과 답은 logicPool.js 의 gedPickCondA
 function gen_nec_suff(){
-  const t=pick([1,2,3]);
-  const mk=(correct,wr)=>{const set=[...new Set(wr.filter(w=>w!==correct&&w>0))];for(let d=1;set.length<3;d++){if(!set.includes(correct+d))set.push(correct+d);}
-    return makeChoices(String(correct),set.slice(0,3).map(String));};
-  if(t===1){
-    const c=pick([2,3,4,5,6]),a=c*c,sw=Math.random()<0.5;
-    const{choices,answer}=mk(a,[c,2*c,a+1,a-1,c+2]);
-    return{topic:'충분조건',q:`두 조건 'p: x−${c}=0', 'q: x²−a=0'에 대하여 ${sw?'q가 p이기 위한 필요조건이':'p가 q이기 위한 충분조건이'} 되도록 하는 상수 a의 값은?`,choices,answer,meta:{category:'set',type:'집합과 함수',diff:'기초'},
-      sol:[
-        `p가 q이기 위한 충분조건이면 'p이면 q이다'가 참입니다. 즉 p의 해가 q의 해이기도 해야 합니다.`,
-        `p: x−${c}=0 의 해는 x=${c} 입니다.`,
-        `x=${c}를 q: x²−a=0 에 넣으면 ${c*c}−a=0 이므로 a=${a}`,
-        `따라서 a=${a}입니다.`
-      ]};
-  }
-  if(t===2){
-    const c=pick([2,3,4,5,6]),a=c-1,sw=Math.random()<0.5;
-    const{choices,answer}=mk(a,[c,c+1,a+2,2*c,c-2]);
-    return{topic:'필요조건',q:`두 조건 'p: x−${c}=0', 'q: x²−ax−${c}=0'에 대하여 ${sw?'p가 q이기 위한 충분조건이':'q가 p이기 위한 필요조건이'} 되도록 하는 상수 a의 값은?`,choices,answer,meta:{category:'set',type:'집합과 함수',diff:'기초'},
-      sol:[
-        `q가 p이기 위한 필요조건이면 'p이면 q이다'가 참입니다. 즉 p의 해 x=${c}가 q의 해이기도 해야 합니다.`,
-        `x=${c}를 q: x²−ax−${c}=0 에 넣으면 ${c*c}−${c}a−${c}=0`,
-        `${c}a=${c*c-c} 이므로 a=${a}`,
-        `따라서 a=${a}입니다.`
-      ]};
-  }
-  const c=pick([3,4,5,6,7,8,9]),a=c,sw=Math.random()<0.5;
-  const{choices,answer}=mk(a,[c-1,c+1,c+2,2*c,c-2]);
-  return{topic:'필요충분조건',q:`두 조건 p, q는 p: x=${c}, q: (x−a)²=0 이다. ${sw?'q는 p':'p는 q'}이기 위한 필요충분조건이 되도록 하는 상수 a의 값은?`,choices,answer,meta:{category:'set',type:'집합과 함수',diff:'기초'},
-    sol:[
-      `필요충분조건이면 두 조건의 해가 정확히 같아야 합니다.`,
-      `q: (x−a)²=0 의 해는 x=a 하나뿐입니다. p의 해는 x=${c} 입니다.`,
-      `두 해가 같으려면 a=${a}`,
+  const g=gedPickCondA(Math.random),{c,a,type}=g,b=g.b,sw=Math.random()<0.5,bs=b<0?`−${-b}`:`+${b}`;
+  const p=type==='same'?`x=${c}`:`x−${c}=0`,q=type==='sq'?'x²−a=0':type==='quad'?`x²−ax${bs}=0`:'(x−a)²=0';
+  const kind=type==='same'?'필요충분조건':sw?'필요조건':'충분조건';
+  const wr=[...new Set(type==='sq'?[2*c,c,a+1,a-1,a+2]:[a+1,a-1,c,a+2,a+3])].filter(w=>w!==a&&w>0).slice(0,3);
+  const{choices,answer}=makeChoices(String(a),wr.map(String));
+  return{topic:kind,q:`두 조건 'p: ${p}', 'q: ${q}'에 대하여 ${kind==='필요조건'?'q가 p':'p가 q'}이기 위한 ${kind}이 되도록 하는 상수 a의 값은?`,choices,answer,meta:{category:'set',type:'집합과 함수',diff:'기초'},
+    sol:type==='same'?[
+      `필요충분조건이면 두 조건의 해가 똑같습니다.`,
+      `p의 해는 x=${c}이고, q의 해는 x=a 하나뿐입니다.`,
+      `따라서 a=${a}입니다.`
+    ]:[
+      `이 말은 'p이면 q이다'가 참이라는 뜻입니다. 그래서 p의 해를 q에 넣어도 식이 맞아야 합니다.`,
+      `p의 해는 x=${c}입니다.`,
+      type==='sq'?`이 값을 q에 넣으면 ${c*c}−a=0`:`이 값을 q에 넣으면 ${c*c}−${c}a${bs}=0, ${c}a=${c*c+b}`,
       `따라서 a=${a}입니다.`
     ]};
 }

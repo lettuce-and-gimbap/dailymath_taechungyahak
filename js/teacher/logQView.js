@@ -11,6 +11,7 @@
    - 모의고사 · 문제풀기 검정고시 연습 : 학생 화면과 같은 MockQBody(student/mockExam.js)로 그린다.
    - 문제풀기 검정고시 · 모의고사 : 문제 글 + 그림(graph) + 보기(choices). 그림이 없는 예전 기록은
                   글에서 그림 조건을 읽어 내거나(tryReconstructGraph), 생성기를 씨앗으로 돌려 찾는다.
+   - 집합·명제 문제풀이 : 학습지 글(data-tex)과 <보기> 상자를 GEDPracticeMarkup(student/practice.js)으로 그린다.
    - 그 밖(나눗셈·약수 등) : 문제 글 그대로.
    보기는 학생 화면의 채점 뒤 모양처럼 정답은 초록, 학생이 고른 오답은 빨강으로 칠한다.
    -------------------------------------------------------------------- */
@@ -137,6 +138,21 @@ function ExamLogQ({rec,mock}){
   </div>);
 }
 
+/* ── 집합·명제 문제풀이 : 문제·보기가 학습지(data-tex) 글이다. ged 1 = 보기가 TeX, 2 = 보기도 글 · fig = <보기>·조건 상자.
+   ged 가 없는 예전 기록은 문제 글로 알아보고, 그때는 상자가 남아 있지 않다 ── */
+function GedLogQ({rec}){
+  const raw=rec.ged?rec.ged===2:rec.choices.some(c=>/class="tx"|[가-힣ㄱ-ㅎ]/.test(String(c)));
+  const pick=lqPickIdx(rec.choices,rec.uAns);
+  return(<div className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
+    {rec.topic&&<div className="inline-block bg-indigo-100 text-indigo-800 text-xs font-bold px-3 py-1 rounded-full">📚 {rec.topic}</div>}
+    <GEDPracticeMarkup className="text-base font-bold text-gray-800 leading-loose" html={rec.qFull}/>
+    {rec.fig?<GEDPracticeMarkup className="focused-ged-figure" html={rec.fig}/>:/보기&gt;/.test(rec.qFull)&&<LqNote>예전 기록이라 보기 상자의 문장은 남아 있지 않습니다.</LqNote>}
+    <div className="flex flex-col gap-2">
+      {rec.choices.map((c,i)=><div key={i} className={`p-3 rounded-2xl border-2 text-base font-bold flex gap-2 ${lqChoiceCls(i,rec.answerIdx,pick)}`}><span>{LQ_ORD[i]}</span><GEDPracticeMarkup className="flex-1" html={gedChoiceHtml(c,raw)}/></div>)}
+    </div>
+  </div>);
+}
+
 /* ── 그 밖 : 문제 글 그대로 ── */
 function LqAnswers({rec,tex}){
   const show=v=>tex?<TexHtml tex={geoTex(v)}/>:String(v);
@@ -158,6 +174,7 @@ function LogQView({q,logType}){
   const t=String(logType||q._logType||'');
   if(t.indexOf('좌표 10문제')===0||q.cSeed!=null)return<CoordLogQ rec={q}/>;
   if(t.indexOf('기하:')===0)return<GeoLogQ rec={q}/>;
+  if(q.qFull&&Array.isArray(q.choices)&&(q.ged||/^(집합|명제) 문제풀이/.test(t)))return<GedLogQ rec={q}/>;
   if(q.qFull&&Array.isArray(q.choices)&&q.choices.length)return<ExamLogQ rec={q} mock={t.indexOf('📝')===0||t.indexOf('모의고사')>=0||t.indexOf('검정고시 연습')>=0}/>;
   return<LqPlain rec={q}/>;
 }

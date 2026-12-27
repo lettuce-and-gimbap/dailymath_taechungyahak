@@ -3,7 +3,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('p
 process.chdir(path.resolve(__dirname,'..'));
 const ctx={console};ctx.window=ctx;vm.createContext(ctx);
 for(const f of ['core/utils','core/replay','core/examSource','math/expr','math/examTex','generators/shared','generators/middle','generators/high/explore','generators/high/polynomial','generators/high/equation',
-  'generators/high/geometry','worksheet/gedCore','worksheet/gedConcepts','worksheet/gedUnits','generators/high/setFunction','generators/high/probStat','ui/examFig','ui/examFigShapes','student/coordDaily'])
+  'generators/high/geometry','worksheet/gedCore','worksheet/gedConcepts','worksheet/gedUnits','generators/high/logicPool','generators/high/setFunction','generators/high/probStat','ui/examFig','ui/examFigShapes','student/coordDaily'])
   {const s=fs.readFileSync(`js/${f}.js`,'utf8');vm.runInContext(/React|<div|<span/.test(s)&&/^function [A-Z]\w*\(\{/m.test(s)?jsx(s):s,ctx,{filename:f});}
 function jsx(s){const B=require(process.env.BABEL_STANDALONE_PATH||path.join(os.tmpdir(),'taechung-babel-standalone-7.23.10.js'));return B.transform(s,{presets:[['react',{runtime:'classic'}]],sourceType:'script'}).code;}
 
