@@ -30397,7 +30397,6 @@ function DailyPracticeTab(_ref264) {
       return setScreen('wrong-note');
     },
     onSetTopic: function onSetTopic(topic) {
-      if (!canAccessRestrictedPractice(userData.name)) return;
       setVerTopic(topic);
       setScreen('focused-set');
     }
@@ -30410,7 +30409,7 @@ function DailyPracticeTab(_ref264) {
       return setScreen('menu');
     }
   });
-  if (unified && screen === 'focused-set' && canAccessRestrictedPractice(userData.name)) return React.createElement(FocusedSetPractice, {
+  if (unified && screen === 'focused-set') return React.createElement(FocusedSetPractice, {
     topic: verTopic,
     userData: userData,
     onUpdate: onUpdate,
@@ -30583,7 +30582,7 @@ function UnifiedPracticeMenu(_ref269) {
       return card(x.v, "\uC720\uD615 ".concat(i + 1), x.lbl, x.desc, function () {
         return onArithmetic(x.v);
       });
-    }) : g.id === 'sets' ? canAccessRestrictedPractice(userData.name) ? ['집합', '명제'].map(function (topic) {
+    }) : g.id === 'sets' ? ['집합', '명제'].map(function (topic) {
       return React.createElement("button", {
         key: topic,
         onClick: function onClick() {
@@ -30601,10 +30600,7 @@ function UnifiedPracticeMenu(_ref269) {
       }, "10\uBB38\uC81C \uC5F0\uC2B5")), React.createElement("span", {
         className: "text-2xl text-gray-300"
       }, "\u203A"));
-    }) : React.createElement("div", {
-      className: "rounded-2xl bg-amber-50 border border-amber-200 p-4 text-amber-800 font-bold text-sm",
-      role: "status"
-    }, "\uD83D\uDD12 \uC557, \uC120\uC0DD\uB2D8\uC774 \uC544\uC9C1 \uC791\uC5C5 \uC911\uC774\uC5D0\uC694! \uACE7 \uACF5\uAC1C\uD560 \uC608\uC815\uC774\uC5D0\uC694.") : COORD_LEVELS.filter(function (l) {
+    }) : COORD_LEVELS.filter(function (l) {
       return g.id === 'count' ? l.k === 'count3' : l.k !== 'count3';
     }).map(function (l) {
       return card(l.k, l.badge, l.lbl, l.desc, function () {
