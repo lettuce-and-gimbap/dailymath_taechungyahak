@@ -52,7 +52,7 @@ const TEACHER_PUSH={
 const pushView=(m,ios)=>{
   const badge='assets/push/badge.png',t=Object.prototype.hasOwnProperty.call(TEACHER_PUSH,m.title)&&TEACHER_PUSH[m.title];
   if(!t)return{title:m.title,options:{body:m.body,icon:'icon-192.png',badge}};
-  return{title:(ios?'👨‍🏫 ':'')+TEACHER_TITLE,options:{body:t(m)||m.body,icon:'assets/push/teacher-icon.png',image:'assets/push/teacher-banner.jpg',badge}};
+  return{title:(ios?'👨‍🏫 ':'')+TEACHER_TITLE,options:{body:t(m)||m.body,icon:'assets/push/teacher-icon.png',image:'assets/push/teacher-banner.png',badge}};
 };
 self.addEventListener('push',e=>e.waitUntil((async()=>{
   let m=null;
