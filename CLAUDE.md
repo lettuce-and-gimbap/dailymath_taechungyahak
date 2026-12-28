@@ -549,5 +549,7 @@ dailymath_taechungyahak/
 - 서버는 Cloudflare Worker `taechung-push` (daily-bible-reading 과 같은 방식, 같은 Cloudflare 계정). 설치·배포는 `worker/README.md`.
 - 앱은 저장 직후 `pushNotify(kind, docId)` 만 부른다 : 학생 의견 `studentFeedback`→선생님, 피드백 `feedback`→그 학생, 공지 `notice`→학생 전체.
   **새로 알림이 필요한 저장 지점이 생기면 이 한 줄을 붙이고, 서버 `KINDS` 에도 종류를 추가**한다.
+- **선생님 캐릭터 알림 (2026-12-28)** : 학생이 받는 피드백·공지와 [테스트]는 `sw.js` 의 `pushView` 가 '수학 선생님이 할 말 있대요~' + `assets/push/` 그림으로 띄운다. 서버가 보내는 **제목**으로 구분하므로 `worker/src/index.js` 의 제목을 바꾸면 `sw.js` 의 `TEACHER_PUSH` 도 바꾼다(`node tests/push-teacher.test.cjs`). 서버 재배포는 필요 없고, 학생이 앱을 한 번 열면 새 `sw.js` 가 들어간다.
+  아이폰 웹 푸시는 알림 그림(icon·image)을 지원하지 않아 앱 아이콘만 나온다 → 제목 앞 이모지로 대신한다. 안드로이드 `badge` 는 투명 바탕 + 흰색 그림이어야 한다.
 - 서버가 Firestore 문서를 직접 읽어 대상을 정하므로 임의 문구 알림은 불가. 잠금 화면용이라 본문은 싣지 않는다.
 - 구독은 이름으로 대상을 고르므로, 이름이 바뀌면 `PushCard` 의 `pushRefresh` 가 다음 접속 때 새 이름으로 다시 등록한다.
