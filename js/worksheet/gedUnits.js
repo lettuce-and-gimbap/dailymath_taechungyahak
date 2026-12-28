@@ -1038,6 +1038,20 @@ const GED_PROP_POOL={
     '장미꽃은 예쁘다.','벚꽃은 아름답다.','한라산은 아름답다.','가을 하늘은 아름답다.','강아지는 귀엽다.','고양이는 귀엽다.','이 옷은 멋있다.',
     '수학은 어렵다.','영어는 어렵다.','이 문제는 쉽다.','이 책은 재미있다.','이 영화는 재미있다.','축구는 재미있다.','등산은 재미있다.','독서는 즐겁다.','이 가방은 무겁다.','우리 동네는 살기 좋다.']
 };
+  /* 숫자 뒤 조사 : 1은·2는, 1과·2와 (0~9 로 끝나는 수를 읽는 소리대로) */
+  const _bat=n=>[1,1,0,1,0,0,1,1,1,0][Math.abs(n)%10]===1,NEUN=n=>_bat(n)?'은':'는',WA=n=>_bat(n)?'과':'와';
+  /* logicPool.js 의 평문 수식(x²≠4) · {{TeX}} → 학습지 수식 */
+  const plainTex=s=>tex(s.replace(/²/g,'^2').replace(/³/g,'^3').replace(/⁴/g,'^4').replace(/≠/g,'\\ne ').replace(/≤/g,'\\le ').replace(/≥/g,'\\ge '));
+  const mark=s=>s.replace(/\{\{(.*?)\}\}/g,(m,t)=>tex(t));
+  /* <보기> ㄱ~ㄹ 에서 맞는 것 둘을 고르는 문제 (2026-2회 16번 명제 · 2025-2회 14번 집합). items = [{s, ok, why}] 4개, ok 는 둘 */
+  const boxPick=(rng,q,items,head)=>{
+    const T=['ㄱ','ㄴ','ㄷ','ㄹ'],it=shuffleWith(rng,items),right=it.map((x,i)=>x.ok?T[i]:'').filter(Boolean).join(', ');
+    const pairs=[];for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)pairs.push(`${T[i]}, ${T[j]}`);
+    const chs=[right,...shuffleWith(rng,pairs.filter(x=>x!==right)).slice(0,3)].sort();
+    return{q,qk:q+it.map(x=>x.s).sort().join('|'),choices:chs,raw:true,layout:'two',ans:chs.indexOf(right),answerRaw:right,
+      figure:`<div class="fig" style="text-align:left"><div class="boxk"><div style="text-align:center;font-size:.85em;margin-bottom:4px">&lt;보 기&gt;</div>${it.map((x,i)=>`<div>${T[i]}. ${x.s}</div>`).join('')}</div></div>`,
+      sol:[head,...it.map((x,i)=>`${T[i]}. ${x.why}`),`따라서 ${right}`]};
+  };
 /* 필요·충분조건 판별용 짝 (a:0 충분 · 1 필요 · 2 필요충분) */
 function GED_NECSUFF_POOL(){
   const out=[];
@@ -1997,21 +2011,29 @@ function GED_NECSUFF_POOL(){
     fields:[{k:'kind',label:'문제 종류',sel:['n(A∪B) 개수','n(A∩B) 개수','n(A−B) 개수','n(A) 개수','n(B) 개수','n(A∪B)+n(A∩B)','A∪B 원소','A∩B 원소','A−B 원소 (차집합)','A=B 상수 a','집합 고르기']},
       {k:'nA',label:'n(A)',min:2,max:5},{k:'nB',label:'n(B)',min:2,max:5},{k:'k',label:'겹치는 개수',min:1,max:4},
       {k:'num',label:'원소 종류',sel:['글자 (a, b, c)','숫자 (1, 2, 3)']},
-      {k:'seed',label:'문제 번호 (바꾸면 다른 원소·다른 문제)',min:1,max:999}],
+      {k:'seed',label:'문제 번호 (바꾸면 다른 원소·다른 문제)',min:1,max:9999}],
     def:{kind:'n(A∪B) 개수',nA:3,nB:3,k:1,num:'숫자 (1, 2, 3)',seed:7},
     /* seed 가 없는 예전 카드에서 문제 번호로만 만드는 종류를 고르면 모든 카드가 같은 문제가 되므로 그때 번호를 정해 준다 */
-    fix(p,k){return k==='kind'&&p.seed==null&&(p.kind==='A=B 상수 a'||p.kind==='집합 고르기')?{...p,seed:rnd(1,999)}:p;},
+    fix(p,k){const q=k==='kind'||k==='seed'?{...p,v:3}:p;return k==='kind'&&p.seed==null&&(p.kind==='A=B 상수 a'||p.kind==='집합 고르기')?{...q,seed:rnd(1,999)}:q;},
     /* 기출 15번은 1~9 에서 흩어진 3~5개짜리 두 집합(예: {1,3,5,7,9}, {3,4,5,6}) — seed 가 있으면 원소를 그렇게 흩어 뽑는다(seed 없는 예전 저장본은 {a,b,c} 앞에서부터 그대로) */
-    rand(){const nA=rnd(3,5),nB=rnd(3,4);
+    rand(){const nA=rnd(2,5),nB=rnd(3,4);   // n(A)=2 는 2026-2회 {a, b}, {b, c, d}
       /* 차집합이 빈 집합이 되지 않도록 겹치는 개수를 n(A) 보다 작게 잡는다 */
       const k=rnd(1,Math.max(1,Math.min(nA-1,nB)));
       return{kind:pick(['n(A∪B) 개수','n(A∪B) 개수','n(A∩B) 개수','n(A−B) 개수','n(A) 개수','n(B) 개수','n(A∪B)+n(A∩B)','n(A∪B)+n(A∩B)','A∪B 원소','A∩B 원소','A−B 원소 (차집합)','A−B 원소 (차집합)','A=B 상수 a','집합 고르기']),
-        nA,nB,k,num:pick(['숫자 (1, 2, 3)','숫자 (1, 2, 3)','글자 (a, b, c)']),seed:rnd(1,999)};},
+        nA,nB,k,num:pick(['숫자 (1, 2, 3)','숫자 (1, 2, 3)','글자 (a, b, c)']),seed:rnd(1,9999),v:3};},   // v:3 = logicPool.js 의 새 문장 모음
     build(p){
       // 예전 저장본 호환 : ask('합집합'/'교집합') → kind
       const kind=p.kind||(p.ask==='교집합'?'n(A∩B) 개수':'n(A∪B) 개수');
       const rg0=mulberry((p.seed||7)*6271+5);
-      /* ── 집합인 것 고르기 (2024-2회 13번) ── */
+      /* ── 집합인 것 고르기 (v:3 : 네 모임 중 하나, 또는 <보기> ㄱ~ㄹ 에서 둘 — 2025-2회 14번) ── */
+      if(kind==='집합 고르기'&&p.v>=3){
+        const S=GED_SET_POOL_V3,ys=shuffleWith(rg0,S.yes),ns=shuffleWith(rg0,S.no),box=rg0()<0.6;
+        const okSay=([s,e])=>`${s} → ${e} 처럼 무엇이 들어가는지 분명하므로 집합입니다.`,noSay=([s,w])=>`${s} → '${w}'의 기준이 분명하지 않아 집합이 아닙니다.`;
+        const head='들어가는 것과 들어가지 않는 것을 <b>누구나 똑같이</b> 가를 수 있는 모임을 고릅니다.';
+        if(box)return boxPick(rg0,'집합인 것을 &lt;보기&gt;에서 고른 것은?',[ys[0],ys[1]].map(x=>({s:x[0],ok:true,why:okSay(x)})).concat([ns[0],ns[1]].map(x=>({s:x[0],ok:false,why:noSay(x)}))),head);
+        const items=shuffleWith(rg0,[ys[0],...ns.slice(0,3)]),chs=items.map(x=>x[0]),q='다음 중 집합인 것은?';
+        return{qk:q+chs.slice().sort().join('|'),q,choices:chs,raw:true,layout:'one',ans:items.indexOf(ys[0]),answerRaw:ys[0][0],sol:[head,...items.filter(x=>x!==ys[0]).map(noSay),okSay(ys[0])]};
+      }
       if(kind==='집합 고르기'){
         const POS=['7 이하의 자연수의 모임','10보다 작은 짝수의 모임','5의 배수의 모임','12의 약수의 모임','20 이하의 3의 배수의 모임','10 이하의 소수의 모임','1보다 크고 10보다 작은 홀수의 모임','100보다 작은 제곱수의 모임'];
         const NEG=['작은 동물의 모임','유명한 가수의 모임','키가 큰 사람의 모임','예쁜 꽃의 모임','맛있는 음식의 모임','큰 수의 모임','가까운 도시의 모임','잘생긴 배우의 모임','재미있는 과목의 모임','착한 학생의 모임'];
@@ -2022,6 +2044,14 @@ function GED_NECSUFF_POOL(){
           sol:[`집합은 <b>기준이 분명해서</b> 누가 봐도 같은 결과가 나오는 모임입니다. '작다·크다·유명하다·예쁘다' 같은 말은 사람마다 달라 집합이 아닙니다.`,`따라서 ${asIs?'집합인 것':'집합이 아닌 것'}은 '${one}' 입니다.`]};
       }
       /* ── 두 집합이 같을 때 상수 a (2023-1 · 2025-2회 15번) ── */
+      if(kind==='A=B 상수 a'&&p.v>=3){
+        const e=gedPickEqualSet(rg0),k0=numChoices(e.a),st=l=>'\\{'+l.join(',\\ ')+'\\}';
+        return{q:`두 집합 ${tex('A='+st(e.A))}, ${tex('B='+st(e.B))}에 대하여 ${tex('A=B')}일 때, 상수 ${tex('a')}의 값은?`,choices:k0.list,ans:k0.ans,answerTex:nf(e.a),
+          sol:[`${tex('A=B')}이면 두 집합의 원소가 <b>똑같아야</b> 합니다.`,
+            ...(e.two?[`${tex(String(e.c))}${NEUN(e.c)} 두 집합에 모두 있으므로 나머지 원소끼리 맞춥니다.`,`${tex('A')}의 ${tex(String(e.x))}${NEUN(e.x)} ${tex('B')}의 ${tex(`a-${e.e}`)}와 같습니다 → ${tex(`a-${e.e}=${e.x}`)}, ${tex(`a=${e.a}`)}`,`확인 : ${tex(`a+${e.d}=${e.a}+${e.d}=${e.y}`)} 이므로 ${tex('B')}의 ${tex(String(e.y))}${WA(e.y)} 같습니다.`]
+              :[`두 집합에 모두 있는 수를 지우면 ${tex('A')}에는 ${tex(e.expr)}, ${tex('B')}에는 ${tex(String(e.t))}만 남습니다 → ${tex(`${e.expr}=${e.t}`)}`]),
+            `따라서 ${tex('a='+nf(e.a))}`]};
+      }
       if(kind==='A=B 상수 a'){
         const v=shuffleWith(rg0,[1,2,3,4,5,6,7,8,9]).slice(0,3).sort((x,y)=>x-y),idx=Math.floor(rg0()*3),d=1+Math.floor(rg0()*3);
         let plus=rg0()<0.5;if(plus&&v[idx]-d<1)plus=false;
@@ -2040,7 +2070,8 @@ function GED_NECSUFF_POOL(){
         A=items.slice(0,p.nA).sort((x,y)=>ord(x)-ord(y));B=items.slice(p.nA-p.k).sort((x,y)=>ord(x)-ord(y));
       }else{A=L.slice(0,p.nA);B=[...A.slice(p.nA-p.k),...L.slice(p.nA,p.nA+p.nB-p.k)];}
       const st=arr=>`\\{${arr.join(',\\ ')}\\}`;
-      const uni=[...new Set([...A,...B])],inter=A.filter(x=>B.includes(x)),diff=A.filter(x=>!B.includes(x));
+      const uni=[...new Set([...A,...B])];if(p.v>=3)uni.sort();   // v:3 부터 합집합도 작은 수(앞 글자)부터 쓴다
+      const inter=A.filter(x=>B.includes(x)),diff=A.filter(x=>!B.includes(x));
       const head=`두 집합 ${tex('A='+st(A))}, ${tex('B='+st(B))}에 대하여 `;
 
       /* ── 결과 집합 자체를 고르는 형태 (2022-1회 15번) ── */
@@ -2090,14 +2121,21 @@ function GED_NECSUFF_POOL(){
       return{q:head+`${tex(isU?'n(A\\cup B)':'n(A\\cap B)')}의 값은?`,choices:ch.list,ans:ch.ans,sol,answerTex:nf(ans)};
     }
   },
-  { id:'u16', tag:'16번', area:'D', title:'명제', src:'2023~2026 매회 16번',
+  { id:'u16', tag:'16번', area:'D', title:'명제', src:'2021~2026 기출 15·16번',
     fields:[{k:'kind',label:'문제 종류',sel:['명제 고르기','역','대우','부정 (아닌 것)','진리집합','조건과 상수 a','필요·충분조건']},{k:'seed',label:'문제 번호 (바꾸면 다른 문제)',min:1,max:9999}],
-    /* v:2 = 늘린 문장 모음(GED_PROP_POOL). v 가 없는 예전 저장본은 옛 문장 모음으로 읽어 같은 문제가 그대로 나온다. 조건을 직접 바꾸는 순간 v:2 가 된다 */
-    def:{kind:'명제 고르기',seed:7,v:2},
-    fix(p,k){return k==='kind'||k==='seed'?{...p,v:2}:p;},
-    rand(){return{kind:pick(['명제 고르기','명제 고르기','역','역','대우','대우','진리집합','진리집합','조건과 상수 a','조건과 상수 a']),seed:rnd(1,9999),v:2};},   // 기출 15·16번 : 부정과 '무슨 조건인가?' 판별은 확인한 기출에 없어 뽑지 않는다(직접 고르면 가능). 필요·충분조건은 상수 a 꼴로만
+    /* v:3 = logicPool.js 의 문장 모음(2026-12-27) · v:2 = 그 전 모음(GED_PROP_POOL · GED_IMPLY_POOL, 저장본용). v 가 없는 예전 저장본은 옛 문장 모음으로 읽어 같은 문제가 그대로 나온다. 조건을 직접 바꾸는 순간 v:3 이 된다 */
+    def:{kind:'명제 고르기',seed:7,v:3},
+    fix(p,k){return k==='kind'||k==='seed'?{...p,v:3}:p;},
+    rand(){return{kind:pick(['명제 고르기','명제 고르기','역','역','대우','대우','진리집합','진리집합','조건과 상수 a','조건과 상수 a']),seed:rnd(1,9999),v:3};},   // 기출 15·16번 : 부정과 '무슨 조건인가?' 판별은 확인한 기출에 없어 뽑지 않는다(직접 고르면 가능). 필요·충분조건은 상수 a 꼴로만
     build(p){
       const rng=mulberry(p.seed*7919+11);const T=['ㄱ','ㄴ','ㄷ','ㄹ'];
+      if(p.kind==='명제 고르기'&&p.v>=3){   // 기출처럼 [계산식·수] 1 + [도형·상식] 1 + [크다·작다] 1 + [느낌] 1
+        const B=GED_PROP_POOL_V3,one=arr=>arr[Math.floor(rng()*arr.length)];
+        const yes=([s,t])=>({s:mark(s),ok:true,why:t?'참인 문장이므로 명제입니다.':'거짓인 문장입니다. 거짓이어도 명제입니다.'});
+        const a=one(rng()<0.6?B.calc:B.num),b=one(rng()<0.75?B.shape:B.fact);
+        return boxPick(rng,'명제인 것을 &lt;보기&gt;에서 고른 것은?',[yes(a),yes(b),{s:one(B.size),ok:false,why:'기준이 분명하지 않아 참·거짓을 정할 수 없으므로 명제가 아닙니다.'},
+          {s:one(B.feel),ok:false,why:'사람마다 생각이 달라 참·거짓을 정할 수 없으므로 명제가 아닙니다.'}],'참인지 거짓인지 <b>분명하게 정할 수 있는</b> 문장을 고릅니다.');
+      }
       if(p.kind==='명제 고르기'){
         const P=[tex('2+3=5'),'삼각형의 세 내각의 크기의 합은 '+tex('360^\\circ')+'이다.','4는 짝수이다.','10은 홀수이다.','서울은 대한민국의 수도이다.',tex('1+1=3'),'정사각형의 네 변의 길이는 모두 같다.','12는 5의 배수이다.',tex('7')+'은 소수이다.','한 시간은 60분이다.'];
         const N=['10은 큰 수이다.','잔치국수는 맛있다.','수학은 재미있다.','오늘은 날씨가 좋다.','그 사람은 키가 크다.','이 꽃은 예쁘다.','3은 작은 수이다.','여름은 덥다.'];
@@ -2124,22 +2162,35 @@ function GED_NECSUFF_POOL(){
       if(p.kind==='대우'||p.kind==='역'||p.kind==='부정 (아닌 것)'){
         const mode=p.kind==='역'?'역':(p.kind==='대우'?'대우':'부정');
         const C=(c,e)=>({c,e}),M=(a,b)=>C(tex(a)+'이면',tex(b)+'이다');
-        const pool=GED_IMPLY_POOL();
-        const e=pool[Math.floor(rng()*pool.length)];const mk=(A,B)=>`${A.c} ${B.e}.`;
+        let e;
+        if(p.v>=3){const g=gedPickImply(rng,plainTex),C2=(c,n)=>n?{c:c.nc,e:c.ne}:{c:c.c,e:c.e};e={p:C2(g.p),q:C2(g.q),np:C2(g.p,1),nq:C2(g.q,1)};}
+        else{const pool=GED_IMPLY_POOL();e=pool[Math.floor(rng()*pool.length)];}
+        const mk=(A,B)=>`${A.c} ${B.e}.`;
         // 역 : 앞뒤만 바꿈 / 대우 : 앞뒤 바꾸고 둘 다 부정 / 부정(이) : 앞뒤 그대로 두고 둘 다 부정
         const target=mode==='역'?mk(e.q,e.p):mode==='대우'?mk(e.nq,e.np):mk(e.np,e.nq);
         const opts=[{s:mk(e.q,e.p),ok:mode==='역'},{s:mk(e.np,e.nq),ok:mode==='부정'},
           {s:mk(e.nq,e.np),ok:mode==='대우'},{s:mk(e.p,e.nq),ok:false}];
         const sh=shuffleWith(rng,opts),ans=sh.findIndex(o=>o.ok);
-        const q=`명제 '${mk(e.p,e.q)}'의 ${mode==='대우'?'대우는':mode+'은'}?`;
+        /* '앞이 아니면 뒤가 아니다'는 명제의 부정이 아니다. 용어(이)는 교육과정에 없으므로 하는 일을 그대로 묻는다 */
+        const q=mode==='부정'?`명제 '${mk(e.p,e.q)}'에서 앞뒤 순서는 그대로 두고 두 조건을 모두 부정한 것은?`:`명제 '${mk(e.p,e.q)}'의 ${mode==='대우'?'대우는':'역은'}?`;
         const sol=mode==='역'
           ?[`역 = <b>앞뒤만 바꿉니다.</b> 부정하지 않습니다.`,`앞의 '${e.p.e}'와 뒤의 '${e.q.e}'의 자리를 맞바꿉니다.`,`따라서 '${target}'`]
           :mode==='대우'
-          ?[`대우 = 앞뒤를 바꾸고 둘 다 부정합니다.`,`뒤의 '${e.q.e}'를 부정해 앞에 놓고, 앞의 '${e.p.e}'를 부정해 뒤에 놓습니다.`,`따라서 '${target}'`]
-          :[`부정(이) = <b>앞뒤는 그대로</b> 두고 둘 다 부정합니다.`,`'${e.p.e}'를 부정, '${e.q.e}'를 부정합니다.`,`따라서 '${target}'`];
+          ?[`대우 = <b>앞뒤를 바꾸고 둘 다 부정</b>합니다.`,`뒤의 '${e.q.e}'를 부정해 앞에 놓고, 앞의 '${e.p.e}'를 부정해 뒤에 놓습니다.`,`따라서 '${target}'`]
+          :[`<b>앞뒤는 그대로</b> 두고 두 조건을 '아니다'로 바꿉니다.`,`'${e.p.e}'를 부정, '${e.q.e}'를 부정합니다.`,`따라서 '${target}'`];
         return{q,choices:sh.map(o=>o.s),raw:true,layout:'two',ans,sol,answerRaw:target};
       }
       /* ── 기출 꼴 : 일차 조건 p, 이차 조건 q 에서 상수 a (2024-2 · 2025-1 · 2026-1) ── */
+      if(p.kind==='조건과 상수 a'&&p.v>=3){
+        const g=gedPickCondA(rng),{c,a}=g,b=g.b,sw=rng()<0.5,k=numChoices(a),P=tex('p'),Q=tex('q');
+        const pT=g.type==='same'?`p: x=${c}`:`p: x-${c}=0`,eq=g.type==='sq'?'x^2-a=0':g.type==='quad'?`x^2-ax${b<0?b:'+'+b}=0`:'(x-a)^2=0';
+        const cond=g.type==='same'?`${P}가 ${Q}이기 위한 <b>필요충분조건</b>`:sw?`${Q}가 ${P}이기 위한 <b>필요조건</b>`:`${P}가 ${Q}이기 위한 <b>충분조건</b>`;
+        const sol=g.type==='same'?[`필요충분조건이면 두 조건의 해가 똑같습니다.`,`${P}의 해는 ${tex('x='+c)}, ${Q}의 해는 ${tex('x=a')} 하나뿐입니다.`]
+          :[`이 말은 '${P}이면 ${Q}이다'가 참이라는 뜻입니다. 그래서 ${P}의 해를 ${Q}에 넣어도 식이 맞아야 합니다.`,
+            g.type==='sq'?`${P}의 해 ${tex('x='+c)}${NEUN(c)==='은'?'을':'를'} ${tex(eq)}에 넣으면 ${tex(`${c*c}-a=0`)}`
+            :`${P}의 해 ${tex('x='+c)}${NEUN(c)==='은'?'을':'를'} ${tex(eq)}에 넣으면 ${tex(`${c*c}-${c}a${b<0?b:'+'+b}=0`)}, ${tex(`${c}a=${c*c+b}`)}`];
+        return{q:`두 조건 ${tex(pT)}, ${tex('q: '+eq)}에 대하여 ${cond}이 되도록 하는 상수 ${tex('a')}의 값은?`,choices:k.list,ans:k.ans,answerTex:nf(a),sol:[...sol,`따라서 ${tex('a='+a)}`]};
+      }
       if(p.kind==='조건과 상수 a'){
         const t=Math.floor(rng()*3),pk=(arr)=>arr[Math.floor(rng()*arr.length)],swap=rng()<0.5;
         const ch=(a0)=>numChoices(a0);
@@ -2152,10 +2203,16 @@ function GED_NECSUFF_POOL(){
           return{q:`두 조건 ${tex(`p: x-${c}=0`)}, ${tex(`q: x^2-ax-${c}=0`)}에 대하여 ${cond}이 되도록 하는 상수 ${tex('a')}의 값은?`,choices:k.list,ans:k.ans,answerTex:nf(a0),
             sol:[`'${tex('p')}이면 ${tex('q')}이다'가 참이어야 합니다. 즉 ${tex('p')}의 해가 ${tex('q')}의 해이기도 해야 합니다.`,`${tex(`x=${c}`)}을 ${tex(`x^2-ax-${c}=0`)}에 넣으면 ${tex(`${c*c}-${c}a-${c}=0`)}, ${tex(`${c}a=${c*c-c}`)}`,`따라서 ${tex(`a=${a0}`)}`]};}
         const c=pk([3,4,5,6,7,8,9]),k=ch(c);
-        return{q:`두 조건 ${tex('p')}, ${tex('q')}는 ${tex(`p: x=${c}`)}, ${tex('q: (x-a)^2=0')} 이다. ${swap?tex('q')+'는 '+tex('p'):tex('p')+'는 '+tex('q')}이기 위한 <b>필요충분조건</b>이 되도록 하는 상수 ${tex('a')}의 값은?`,choices:k.list,ans:k.ans,answerTex:nf(c),
+        return{q:`두 조건 ${tex(`p: x=${c}`)}, ${tex('q: (x-a)^2=0')}에 대하여 ${swap?tex('q')+'가 '+tex('p'):tex('p')+'가 '+tex('q')}이기 위한 <b>필요충분조건</b>이 되도록 하는 상수 ${tex('a')}의 값은?`,choices:k.list,ans:k.ans,answerTex:nf(c),
           sol:[`필요충분조건이면 두 조건의 해가 정확히 같아야 합니다.`,`${tex('(x-a)^2=0')}의 해는 ${tex('x=a')} 하나뿐입니다. ${tex('p')}의 해는 ${tex(`x=${c}`)}`,`따라서 ${tex(`a=${c}`)}`]};
       }
       /* ── 전체집합에서 조건의 진리집합 (2023-2 · 2024-1회 16번) ── */
+      if(p.kind==='진리집합'&&p.v>=3){   // 기출 문장(2023-2) : 전체집합이 …일 때, 다음 조건의 진리집합은? + 조건 상자
+        const g=gedPickTruth(rng),st=a=>tex('\\{'+a.join(',\\ ')+'\\}'),right=st(g.T),chs=shuffleWith(rng,[right,...g.wrong.map(st)]);
+        const U=g.n<=10&&rng()<0.6?st(Array.from({length:g.n},(_,i)=>i+1)):`${tex('\\{x\\mid x')}는 ${g.n} 이하의 자연수${tex('\\}')}`,q=`전체집합 ${tex('U')}가 ${U}일 때, 다음 조건의 진리집합은?`;
+        return{q,qk:q+g.word,figure:`<div class="fig"><div class="boxk" style="text-align:center">${tex('x')}는 ${g.word}이다.</div></div>`,choices:chs,raw:true,layout:'two',ans:chs.indexOf(right),answerRaw:right,
+          sol:[`진리집합은 전체집합의 원소 중에서 조건을 <b>참으로 만드는 것</b>만 모은 집합입니다.`,`1부터 ${g.n}까지의 자연수 중 ${g.word}는 ${g.T.join(', ')}입니다.`,`따라서 진리집합은 ${right}`]};
+      }
       if(p.kind==='진리집합'){
         const n=[8,9,10,12,15][Math.floor(rng()*5)],U=Array.from({length:n},(_,i)=>i+1);
         const odd=rng()<0.2,Ds=[2,3,4,5].filter(d=>Math.floor(n/d)>=2&&n-Math.floor(n/d)>=3),D=Ds[Math.floor(rng()*Ds.length)];

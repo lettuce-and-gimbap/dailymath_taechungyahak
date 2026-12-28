@@ -4,7 +4,7 @@ process.chdir(path.resolve(__dirname,'..'));
 const ctx={console,Math};vm.createContext(ctx);
 for(const f of ['js/core/utils.js','js/core/examSource.js','js/math/examTex.js','js/generators/shared.js','js/generators/middle.js',
   'js/generators/high/explore.js','js/generators/high/polynomial.js','js/generators/high/equation.js','js/generators/high/geometry.js',
-  'js/worksheet/gedCore.js','js/worksheet/gedUnits.js','js/generators/high/setFunction.js','js/generators/high/probStat.js',
+  'js/worksheet/gedCore.js','js/generators/high/logicPool.js','js/worksheet/gedUnits.js','js/generators/high/setFunction.js','js/generators/high/probStat.js',
   'js/ui/examFig.js','js/ui/examFigShapes.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});
 /* geoTex 는 JSX 파일(expr.js) 안에 있어 그 함수만 떼어 온다 */
 const expr=fs.readFileSync('js/math/expr.js','utf8'),gi=expr.indexOf('var _texCore=');

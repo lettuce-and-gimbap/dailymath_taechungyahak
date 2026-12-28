@@ -63,9 +63,9 @@ function DailyPracticeTab({userData,onUpdate,onSessionActive,autoResume,onAutoRe
   if(unified&&screen==='wrong-note')return <StudentWrongNotePractice userData={userData} onBack={()=>setScreen('menu')}/>;
   if(unified&&screen==='menu')return<UnifiedPracticeMenu userData={userData} section={unifiedSection} setSection={setUnifiedSection}
     savedData={savedData} onResume={resumeSession} onArithmetic={v=>{setVer(v);setVerTopic(null);setScreen('arithmetic');}}
-    onCoordinate={k=>{setUnifiedLevel(k);setScreen('coordinate');}} onWrongNote={()=>setScreen('wrong-note')} onSetTopic={topic=>{if(!canAccessRestrictedPractice(userData.name))return;setVerTopic(topic);setScreen('focused-set');}}/>;
+    onCoordinate={k=>{setUnifiedLevel(k);setScreen('coordinate');}} onWrongNote={()=>setScreen('wrong-note')} onSetTopic={topic=>{setVerTopic(topic);setScreen('focused-set');}}/>;
   if(unified&&screen==='coordinate')return<CoordDailyTab userData={userData} onUpdate={onUpdate} initialLevel={unifiedLevel} onExit={()=>setScreen('menu')}/>;
-  if(unified&&screen==='focused-set'&&canAccessRestrictedPractice(userData.name))return<FocusedSetPractice topic={verTopic} userData={userData} onUpdate={onUpdate} onBack={()=>setScreen('menu')}/>;
+  if(unified&&screen==='focused-set')return<FocusedSetPractice topic={verTopic} userData={userData} onUpdate={onUpdate} onBack={()=>setScreen('menu')}/>;
   if(unified&&screen==='arithmetic')return<PracticeMenu ver={ver} setVer={setVer} rangeSettings={practiceRanges} setRangeSettings={setPracticeRanges} goal={goal} setGoal={setGoal} todayLessons={userData.todayLessons} onSave={saveSettings} onStart={startSession} savedData={null} onResume={resumeSession} selectedOnly onBack={()=>setScreen('menu')}/>;
   if(screen==='menu')return<PracticeMenu ver={ver} setVer={v=>{setVer(normalizePracticeVer(v));setVerTopic(null);}} rangeSettings={practiceRanges} setRangeSettings={setPracticeRanges} goal={goal} setGoal={setGoal} todayLessons={userData.todayLessons} onSave={saveSettings} onStart={startSession} savedData={savedData} onResume={resumeSession}/>;
   if(screen==='session')return<PracticeSession session={session} setSession={setSession} ver={ver} rangeMin={session.rangeMin} rangeMax={session.rangeMax} divMin={session.divMin} divMax={session.divMax} userData={userData} onUpdate={onUpdate} onDone={(result)=>{setScreen('done');onSessionActive?.(false);}} onBack={handleBack}/>;
@@ -94,7 +94,7 @@ function UnifiedPracticeMenu({userData,section,setSection,savedData,onResume,onA
   {savedData&&<button onClick={onResume} className="w-full text-left bg-amber-50 border-2 border-amber-400 rounded-3xl p-4 font-black text-amber-800">📚 하던 공부 이어서 풀기 ({savedData.correctCount||0}/10) →</button>}
   <button onClick={onWrongNote} className="w-full text-left bg-rose-50 border-2 border-rose-200 rounded-3xl p-4 font-black text-rose-800">📒 오답노트만 풀기 <span className="block mt-1 text-xs">최근 기간을 정해 틀린 문제를 다시 풀어요</span></button>
   {groups.map(g=><section key={g.id} className="bg-white rounded-3xl shadow-md overflow-hidden"><button onClick={()=>setSection(section===g.id?null:g.id)} aria-expanded={section===g.id} className="w-full p-5 text-left flex items-center gap-3"><span className="text-3xl">{g.icon}</span><span className="flex-1"><span className="block text-lg font-black text-gray-800">{g.title}</span><span className="block text-sm font-bold text-gray-500">{g.desc}</span></span><span className="font-black text-indigo-500">{section===g.id?'−':'+'}</span></button>
-   {section===g.id&&<div className="px-4 pb-4 space-y-2">{g.id==='arithmetic'?items.map((x,i)=>card(x.v,`유형 ${i+1}`,x.lbl,x.desc,()=>onArithmetic(x.v))):g.id==='sets'?(canAccessRestrictedPractice(userData.name)?['집합','명제'].map(topic=><button key={topic} onClick={()=>onSetTopic&&onSetTopic(topic)} className="w-full text-left bg-white rounded-3xl p-4 shadow-sm border-2 border-indigo-200 flex items-center gap-3 active:scale-[0.98] transition-transform"><span className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-2xl shrink-0">{topic==='집합'?'∪':'⇒'}</span><span className="flex-1"><span className="block text-base font-black text-gray-800">{topic} 문제풀이</span><span className="block text-sm font-bold text-gray-500 mt-0.5">10문제 연습</span></span><span className="text-2xl text-gray-300">›</span></button>):<div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-amber-800 font-bold text-sm" role="status">🔒 앗, 선생님이 아직 작업 중이에요! 곧 공개할 예정이에요.</div>):COORD_LEVELS.filter(l=>g.id==='count'?l.k==='count3':l.k!=='count3').map(l=>card(l.k,l.badge,l.lbl,l.desc,()=>onCoordinate(l.k),coordLevelLocked(l,userData.name)))}</div>}
+   {section===g.id&&<div className="px-4 pb-4 space-y-2">{g.id==='arithmetic'?items.map((x,i)=>card(x.v,`유형 ${i+1}`,x.lbl,x.desc,()=>onArithmetic(x.v))):g.id==='sets'?['집합','명제'].map(topic=><button key={topic} onClick={()=>onSetTopic&&onSetTopic(topic)} className="w-full text-left bg-white rounded-3xl p-4 shadow-sm border-2 border-indigo-200 flex items-center gap-3 active:scale-[0.98] transition-transform"><span className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-2xl shrink-0">{topic==='집합'?'∪':'⇒'}</span><span className="flex-1"><span className="block text-base font-black text-gray-800">{topic} 문제풀이</span><span className="block text-sm font-bold text-gray-500 mt-0.5">10문제 연습</span></span><span className="text-2xl text-gray-300">›</span></button>):COORD_LEVELS.filter(l=>g.id==='count'?l.k==='count3':l.k!=='count3').map(l=>card(l.k,l.badge,l.lbl,l.desc,()=>onCoordinate(l.k),coordLevelLocked(l,userData.name)))}</div>}
   </section>)}
  </div>;
 }
@@ -146,7 +146,7 @@ function FocusedSetPractice({topic,userData,onUpdate,onBack}){
     if(!revealed)return;
     const finalRecords=[...records,{qTxt:q.q,qFull:q.q,topic:q.topic,choices:q.choices,answerIdx:answer,
       uAns:q.choices[selected],cAns:q.choices[answer],isOk:selected===answer,
-      timeSec:Math.round((Date.now()-qStartAt)/1000),explanation:Array.isArray(q.sol)?q.sol.join('\n'):easyExplanation(q),meta:q.meta}];
+      timeSec:Math.round((Date.now()-qStartAt)/1000),explanation:Array.isArray(q.sol)?q.sol.join('\n'):easyExplanation(q),meta:q.meta,...(q.practiceMarkup?{ged:q.raw?2:1,fig:q.figure||null}:{})}];   // ged·fig : 선생님 화면(LogQView)이 수식과 <보기> 상자를 그대로 다시 그린다
     if(index+1>=TOTAL){setRecords(finalRecords);setPhase('saving');finish(finalRecords);return;}
     setRecords(finalRecords);setQ(makeQuestion());setIndex(index+1);setSelected(null);setRevealed(false);setQStartAt(Date.now());
   };
@@ -161,7 +161,7 @@ function FocusedSetPractice({topic,userData,onUpdate,onBack}){
       {q.practiceMarkup?<GEDPracticeMarkup className="focused-ged-question text-lg font-bold text-gray-900 leading-loose mb-4" html={q.q}/>:<div className="text-lg font-bold text-gray-900 leading-loose mb-4" dangerouslySetInnerHTML={{__html:examQHtml(q)}}/>}
       {q.figure&&<GEDPracticeMarkup className="focused-ged-figure mb-4" html={q.figure}/>}
       <div className="grid gap-2">
-        {q.choices.map((choice,i)=>{const correctChoice=i===answer,isSelected=selected===i;let style='bg-white border-slate-200 text-gray-800';if(revealed&&correctChoice)style='bg-green-50 border-green-500 text-green-800';else if(revealed&&isSelected)style='bg-red-50 border-red-400 text-red-700';else if(isSelected)style='bg-indigo-50 border-indigo-400 text-indigo-800';return <button key={i} disabled={revealed} onClick={()=>setSelected(i)} className={`focused-ged-choice w-full text-left text-base font-bold px-4 py-3 rounded-2xl border-2 transition-all ${style}`}><span className="mr-2">{ORD[i]}</span>{q.practiceMarkup?<GEDPracticeMarkup className="focused-ged-choice-content" html={choice}/>:<span dangerouslySetInnerHTML={{__html:examChoiceHtml(choice)}}/>}{revealed&&correctChoice&&<span className="float-right">✅</span>}</button>;})}
+        {q.choices.map((choice,i)=>{const correctChoice=i===answer,isSelected=selected===i;let style='bg-white border-slate-200 text-gray-800';if(revealed&&correctChoice)style='bg-green-50 border-green-500 text-green-800';else if(revealed&&isSelected)style='bg-red-50 border-red-400 text-red-700';else if(isSelected)style='bg-indigo-50 border-indigo-400 text-indigo-800';return <button key={i} disabled={revealed} onClick={()=>setSelected(i)} className={`focused-ged-choice w-full text-left text-base font-bold px-4 py-3 rounded-2xl border-2 transition-all ${style}`}><span className="mr-2">{ORD[i]}</span>{q.practiceMarkup?<GEDPracticeMarkup className="focused-ged-choice-content" html={gedChoiceHtml(choice,q.raw)}/>:<span dangerouslySetInnerHTML={{__html:examChoiceHtml(choice)}}/>}{revealed&&correctChoice&&<span className="float-right">✅</span>}</button>;})}
       </div>
       {revealed&&(q.practiceMarkup?<GEDPracticeSolutions solutions={q.sol}/>:<ExplanationBox q={q}/>)}
       {revealed&&<QuestionDifficultyBookmark userData={userData} source={`${topic} · ${q.topic}`} question={{qFull:q.q,choices:q.choices,answerIdx:answer,explanation:Array.isArray(q.sol)?q.sol.join('\n'):'',meta:{type:q.topic}}}/>}
@@ -170,10 +170,14 @@ function FocusedSetPractice({topic,userData,onUpdate,onBack}){
   </div>;
 }
 
+/* 보기 한 칸 : raw 가 아니면 보기 글이 TeX('\\{1,\\ 2\\}')이므로 수식으로 감싼다 (안 그러면 역슬래시가 그대로 보인다) */
+function gedChoiceHtml(c,raw){return raw?String(c):`<span class="tx" data-tex="${GS.esc(String(c))}"></span>`;}
 /* 기출 학습지의 data-tex 문법을 학생 풀이 화면에서도 KaTeX로 렌더링한다. */
 function GEDPracticeMarkup({html,className=''}){
   const ref=React.useRef(null);
   useEffect(()=>{const root=ref.current;if(!root)return;root.querySelectorAll('.tx[data-tex]').forEach(el=>{const tex=el.getAttribute('data-tex');el.style.whiteSpace='nowrap';el.style.display='inline-block';el.style.maxWidth='100%';el.style.overflowX='auto';el.style.verticalAlign='middle';try{if(window.katex)window.katex.render(tex,el,{throwOnError:false,strict:false});else el.textContent=tex;}catch(_){el.textContent=tex;}});},[html]);
+  /* <보기>·조건 상자(.boxk)의 테두리는 학습지 CSS(.gsheet)에만 있으므로 학생 화면에서는 여기서 그린다 */
+  useEffect(()=>{if(ref.current)ref.current.querySelectorAll('.boxk').forEach(el=>{el.style.cssText+=';border:2px solid #475569;border-radius:10px;padding:10px 14px;font-size:1.25rem;line-height:1.9;font-weight:600;color:#1f2937;word-break:keep-all';});},[html]);
   return <div ref={ref} className={className} style={{minWidth:0,maxWidth:'100%',overflowWrap:'anywhere',wordBreak:'normal'}} dangerouslySetInnerHTML={{__html:String(html||'')}}/>;
 }
 function GEDPracticeSolutions({solutions=[]}){

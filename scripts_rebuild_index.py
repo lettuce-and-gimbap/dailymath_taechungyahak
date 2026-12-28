@@ -34,6 +34,7 @@ FILES = [
     "js/generators/high/polynomial.js",
     "js/generators/high/equation.js",
     "js/generators/high/geometry.js",
+    "js/generators/high/logicPool.js",
     "js/generators/high/setFunction.js",
     "js/generators/high/probStat.js",
     "js/worksheet/gedPager.js",

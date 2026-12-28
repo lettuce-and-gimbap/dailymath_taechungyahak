@@ -16,7 +16,7 @@ for(const file of [
   'js/generators/high/equation.js',
   'js/generators/high/geometry.js',
   'js/worksheet/gedCore.js',
-  'js/worksheet/gedUnits.js',
+  'js/generators/high/logicPool.js','js/worksheet/gedUnits.js',
   'js/generators/high/setFunction.js',
   'js/generators/high/probStat.js'
   ,'js/ui/examFig.js'
