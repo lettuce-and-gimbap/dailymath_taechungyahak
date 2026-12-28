@@ -24,7 +24,7 @@ const T='수학 선생님이 할 말 있대요~';
     if(/학생 의견/.test(title)){assert.equal(a.title,title);assert.equal(a.image,undefined);assert.equal(a.body,'본문');}
     else{
       assert.equal(a.title,T,title);assert.equal(i.title,'👨‍🏫 '+T);
-      assert.equal(a.icon,'assets/push/teacher-icon.png');assert.equal(a.image,'assets/push/teacher-banner.jpg');
+      assert.equal(a.icon,'assets/push/teacher-icon.png');assert.equal(a.image,'assets/push/teacher-banner.png');
     }
     for(const f of [a.icon,a.image,a.badge])if(f)assert.ok(fs.existsSync(path.join(root,f)),f);
   }
