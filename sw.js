@@ -37,12 +37,30 @@ self.addEventListener('fetch',e=>{
 /* 휴대폰 알림 — 서버(worker/)는 내용 없는 푸시만 보낸다. 문구는 /inbox 에서 받아 띄운다. */
 const PUSH_SERVER='https://taechung-push.gimbap-lettuce.workers.dev';
 const _hex=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join('');
+/* 선생님이 학생에게 보내는 알림(피드백·공지)과 [테스트]는 선생님 캐릭터와 함께 띄운다.
+   열쇠는 worker/src/index.js 가 보내는 제목이다. 그쪽 제목을 바꾸면 여기도 바꾼다(tests/push-teacher.test.cjs 가 확인).
+   값은 알림 본문이고, null 이면 서버 문구를 그대로 쓴다. 학생 의견(선생님이 받는 알림)은 예전 모양 그대로 둔다.
+   - icon  : 안드로이드 알림 옆 작은 얼굴 · image : 안드로이드에서 알림을 펼쳤을 때 큰 그림
+   - badge : 안드로이드 상태 막대. 투명도만 쓰이므로 투명 바탕에 흰색 그림이어야 한다
+   - 아이폰은 icon·image 를 무시하고 늘 앱 아이콘을 보여 주므로(WebKit 280162) 제목 앞에 선생님 이모지를 붙인다. */
+const TEACHER_TITLE='수학 선생님이 할 말 있대요~';
+const TEACHER_PUSH={
+  '💌 선생님의 피드백이 도착했어요':m=>/목소리/.test(m.body)?null:'선생님의 피드백이 도착했어요. 눌러서 확인해 보세요.',
+  '📢 새 공지':()=>null,
+  '🔔 알림이 잘 켜졌어요':()=>'알림이 잘 켜졌어요. 이 휴대폰으로 소식을 보내 드릴게요.',
+};
+const pushView=(m,ios)=>{
+  const badge='assets/push/badge.png',t=Object.prototype.hasOwnProperty.call(TEACHER_PUSH,m.title)&&TEACHER_PUSH[m.title];
+  if(!t)return{title:m.title,options:{body:m.body,icon:'icon-192.png',badge}};
+  return{title:(ios?'👨‍🏫 ':'')+TEACHER_TITLE,options:{body:t(m)||m.body,icon:'assets/push/teacher-icon.png',image:'assets/push/teacher-banner.png',badge}};
+};
 self.addEventListener('push',e=>e.waitUntil((async()=>{
   let m=null;
   try{const sub=await self.registration.pushManager.getSubscription();
     if(sub)m=await (await fetch(PUSH_SERVER+'/inbox?id='+await _hex(sub.endpoint))).json();}catch(err){}
   m=m||{title:'태청야학 수학반',body:'새 소식이 있어요. 눌러서 확인해 보세요.'};
-  await self.registration.showNotification(m.title,{body:m.body,icon:'icon-192.png',badge:'icon-192.png',tag:'taechung',renotify:true,data:{url:m.url||'./'}});
+  const v=pushView(m,/iPhone|iPad|iPod/.test(self.navigator.userAgent));
+  await self.registration.showNotification(v.title,{...v.options,tag:'taechung',renotify:true,data:{url:m.url||'./'}});
 })()));
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
